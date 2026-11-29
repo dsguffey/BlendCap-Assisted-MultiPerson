@@ -11,8 +11,8 @@ type = "add-on"
 
 website = "https://github.com/dsguffey/BlendCap-Assisted-MultiPerson"
 
-# The customer package currently targets the directly tested Blender line.
-blender_version_min = "5.2.0"
+# Blender 5.0 and 5.1 are experimental. Official support starts at 5.2.
+blender_version_min = "5.0.0"
 
 # The BlendCap-derived public integration remains GPL-3.0-or-later.
 # The model weights and retained third-party

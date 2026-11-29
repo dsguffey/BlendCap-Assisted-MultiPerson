@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest import mock
 from vta_protocol import runtime as contract
 from blendcap_vta_runtime import load_runtime,configuration_path
+import blendcap_vta_runtime as runtime
 from blendcap_vta_engine import resolve_engine
 import vta_package as package
 
@@ -25,6 +26,17 @@ def configuration(root):
 class RuntimeRootTests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.root=Path(tmp.name);self.value=configuration(self.root)
+
+    def test_installed_profiles_ignore_stale_environment_override(self):
+        env = {'LOCALAPPDATA': str(self.root), 'VTA_RUNTIME_CONFIG': str(self.root / 'stale.json')}
+        for profile, folder in ((runtime.INTERNAL_TEST, 'VTA-InternalTest'), (runtime.PRODUCTION, 'VTA')):
+            with self.subTest(profile=profile), mock.patch.object(runtime, 'installed_profile', return_value=profile):
+                self.assertEqual(configuration_path(environ=env), self.root / folder / 'config' / 'runtime.json')
+        marker = self.root / runtime.PROFILE_FILE
+        (self.root / 'blender_manifest.toml').write_text(f'name = "{runtime.INTERNAL_TEST_NAME}"\n', encoding='utf-8')
+        marker.write_bytes(runtime.profile_marker(runtime.PRODUCTION))
+        with self.assertRaises(contract.RuntimeConfigurationError):
+            runtime.installed_profile(self.root)
     def test_explicit_source_installed_and_test_roots(self):
         for mode in ('source','installed','test'):
             self.value['mode']=mode;result=contract.resolve(self.value)

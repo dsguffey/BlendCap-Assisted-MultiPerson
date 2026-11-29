@@ -1,14 +1,17 @@
 # StudioFree MoCap — current checkpoint and Public 1.0 roadmap
 
-Updated **2026-11-21**. This remains development work, not Public 1.0 or a
-commercial release. The compiled engine, licensing prototype, portable AI
-runtimes, offline internal package, maintenance lifecycle, source-level
-security hardening and isolated test signing have passed their stated bounded
-checks. The actual test-signed Inno EXE ran in VirtualBox but rolled back on a
-guest registry access error; successful installation remains unverified.
-Production signing and commercial approval remain open. **StudioFree MoCap** is the
-tentative public name; **MoCap** is the user-facing shorthand. Name/trademark
-clearance remains open. Internal `VTA`/`vta` identifiers intentionally remain.
+Updated **2026-11-28**. The shared installer, Azure Artifact Signing integration,
+compiled engine, and production licensing implementation are in place. The
+owner confirmed installation and maintenance-level uninstall on a separate
+Windows laptop. Final interactive owner QA is temporarily deferred. Commercial
+distribution awaits rights and notices closeout, production Gumroad inputs,
+and final verification of a signed production candidate. The owner accepted
+the libquadmath relink verification. Release requires final owner QA and a
+completed, owner-approved demonstration video. [Commercial readiness checklist](studiofree_commercial_readiness.md)
+
+**StudioFree MoCap** is the tentative public name. **MoCap** is the user-facing
+shorthand. Product name and trademark review remain owner decisions. Internal
+`VTA` and `vta` identifiers remain in the implementation.
 
 ## Product and architecture
 
@@ -40,7 +43,7 @@ and [runtime/setup foundation](vta_runtime_installation.md).
 An always-visible StudioFree MoCap banner identifies the sidebar. Its workflow
 sections remain in this order:
 
-1. **MoCap Setup** — Create MoCap Workspace, Video Source, MoCap Scenes, Camera
+1. **MoCap Setup** — Create MoCap Workspace, Scenes (New, Load, Video Source), Camera
    and Playback, Display. Repeated Create produces distinct workspaces and assigns
    the new workspace to the invoking window. Visible interactive tab/sidebar focus
    remains subject to manual review; sidebar opening is best-effort normal RNA.
@@ -112,24 +115,21 @@ than automatically for each layout edit.
 
 | Area | Current evidence | Remaining gate |
 | --- | --- | --- |
-| Architecture, UI, compilation and licensing | M1–M5, stabilized workflow, source-free compiled workers, Gumroad live prototype and owner-visible activation feedback are implemented and have focused tests/QA. | Final full-workflow and release-candidate Blender GUI acceptance. |
+| Architecture, UI and licensing | M1–M5, the compiled private engine and worker modes, Gumroad activation and seat policy, DPAPI cache, and Blender licensing feedback are implemented. Live disposable-product responses and focused policy tests are recorded. | Production Gumroad ID and settings, live activation on the signed candidate, and owner acceptance of the interactive workflow. |
 | Portable AI runtime | Separate pinned CPython 3.12 control/body/analysis environments passed relocated import and representative GPU inference checks. | Clean-machine GPU/driver compatibility and final package verification. |
-| Offline installer and maintenance | Complete internal-only ZIP (10.58 GB compressed, 15.60 GB payload); actual packaged AI inference and synthetic/disposable CLI install, update, repair, rollback and uninstall checks passed. A [2026-11-20 isolated Blender CLI check](research/studiofree_final_installer_qa_20261120.md) installed the packaged extension, resolved the E compiled runtime and saved/reopened a blank MoCap Scene. A current test-signed Inno EXE ran in VirtualBox but rolled back on a guest registry access error. A corrected [owner-laptop QA package](research/studiofree_owner_laptop_qa_20261121.md) is prepared. | Successful normal-machine installer transaction and full real-clip Blender workflow tests. |
-| Distribution compliance | Component provenance, draft notices and corresponding-source delivery are prepared and internally gated. | Resolve remaining component permissions and owner/legal/commercial approvals before customer distribution. |
-| Security and signing | ARAP T2 source hardening and pre-execution sidecar checks passed focused tests; a synthetic Inno EXE passed isolated test-certificate signing and tamper checks. | Production publisher identity/certificate, commercial Inno license and signed clean-machine validation. |
+| Offline installer and maintenance | The owner confirmed installation and maintenance-level uninstall. The shared installer now displays native uninstall confirmation before verification and keeps progress visible through cleanup. The QA ZIP includes early Blender discovery and staged setup progress. The laptop recorded 20 min 13 sec for maintenance. [Installer lifecycle](studiofree_installer_lifecycle.md) | Final interactive install and uninstall checks with the updated package, including visible feedback, setup timings, and owner-data preservation. |
+| Blender support and Scenes | 5.2.x and 5.3.x are officially supported. 5.0.x and 5.1.x are experimental with a setup notice. Headless release-extension tests covered installation, panel setup, runtime discovery, scene creation and keyframe save/reopen. 4.5 LTS is unsupported because it lacks the workspace Sequencer API. The revised Scenes controls are in the signed QA ZIP. Delete Scene is deferred because native deletion can break surviving scene references and existing recovery can prune companion records. [Owner QA handoff](research/studiofree_owner_laptop_qa_final_20261127.md) | Interactive StudioFree runtime, licensing UI, tooltip, source selection, and real-clip animation on the laptop. |
+| Distribution compliance | Exact Microsoft REDIST and Intel runtime matches are recorded. The updated legal bundle probe verified 220 entries, and the owner accepted the modified libquadmath relink, numerical tests and disposable SAM3 results. The inspected payload keeps the proprietary core compiled. | Owner confirms Visual Studio entitlement, gated Meta acquisition, readable detector adapter authority and approval, the NVIDIA nvJitLink determination, customer terms and territories, and all five component dispositions. Verify the actual production payload and legal bundle. [Commercial readiness checklist](studiofree_commercial_readiness.md) |
+| Security and signing | Azure Artifact Signing is integrated. The shared Inno setup and uninstaller passed Public Trust, publisher and timestamp checks, and the commercial gate rejects the signed internal QA setup. [Signing runbook](studiofree_artifact_signing.md) | Build and independently verify the actual production-signed candidate using the documented version, provenance and product gates. |
 | Documentation | [Maintainer architecture](maintainer_architecture.md), [customer guide](studiofree_customer_guide.md) and [support guide](studiofree_support.md) are drafted. | Owner review of customer wording, support channel, terms and final build-specific requirements. |
+| Demonstration video | Completion and owner approval are pending. | **Mandatory before release.** Complete the StudioFree MoCap demonstration video and obtain explicit owner approval of the final cut. |
 
-The next concrete milestone is **owner-laptop installation QA** with the internal
-test-signed package, followed by clean-machine Blender 5.2 installation,
-activation and an end-to-end project on fresh footage: Create workspace →
-choose video → Analyze → manage Characters → assign Candidates → Update
-Tracking → Generate Animation → edit/cleanup → Export/Retarget. Use a
-disposable project; preserve the owner QA fixture. Then run proportionate
-final regression and release acceptance. Do not repeat completed compilation,
-licensing or runtime-consolidation research without a concrete defect.
-
-The [approved release strategy](vta_release_strategy.md) predates accepted
-prototypes. Final storefront/customer terms, signing identity, distribution
-permissions and clean-machine QA remain open. Product name/trademark and final
-support channel require owner approval. Historical research reports record
-their own checkpoint and are not current release-status assertions.
+The current milestone is **commercial closeout and production inputs**. When
+owner QA resumes, exercise the signed internal build with a fresh disposable
+clip in Blender 5.3 through source selection, analysis, Character assignment,
+generation, save/reopen, and export or retarget. Then complete live production
+activation and acceptance on one signed candidate built from approved inputs.
+Finish the demonstration video and obtain owner approval before publication.
+The [release strategy](vta_release_strategy.md) and historical reports retain
+their original checkpoints. The [current closeout](studiofree_commercial_readiness.md)
+tracks the release decisions and remaining work.

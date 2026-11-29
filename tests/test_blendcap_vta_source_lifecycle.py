@@ -260,13 +260,16 @@ class SourceLifecycleTests(unittest.TestCase):
         self.assertIn(obj.name,self.original.objects)
         self.original.collection.children.unlink(shared)
 
-    def test_source_ui_shows_choose_only_blank_and_x_only_bound(self):
+    def test_source_ui_keeps_browse_visible_and_shows_clear_for_bound_clip(self):
         calls=[]
         class Layout:
             def row(self,**kw):return self
             def label(self,**kw):pass
-            def operator(self,name,**kw):calls.append(name)
+            def operator(self,name,**kw):calls.append((name,kw['text']))
         self.ui.draw_vta_source(Layout(),bpy.context)
-        self.assertEqual(calls,['blendcap.vta_choose_clip'])
+        self.assertEqual(calls,[('blendcap.vta_choose_clip','No clip selected'),
+                                ('blendcap.vta_choose_clip','Browse')])
         calls.clear();self.configure();self.ui.draw_vta_source(Layout(),bpy.context)
-        self.assertEqual(calls,['blendcap.vta_clear_source'])
+        self.assertEqual(calls,[('blendcap.vta_clear_source',''),
+                                ('blendcap.vta_choose_clip','Browse')])
+        self.assertFalse(self.ui.BLENDCAP_OT_vta_choose_clip.poll(bpy.context))

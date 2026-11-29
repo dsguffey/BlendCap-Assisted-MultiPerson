@@ -7,6 +7,7 @@ never deletion targets. No shell commands or private source are used.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -14,17 +15,28 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
+from time import perf_counter
 from uuid import uuid4
+from zipfile import ZipFile
 
-if (Path(__file__).resolve().parents[1] / "vta_protocol").is_dir():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+SOURCE_ROOT = Path(__file__).resolve().parent
+if not (SOURCE_ROOT / "vta_protocol").is_dir():
+    SOURCE_ROOT = SOURCE_ROOT.parent
+sys.path.insert(0, str(SOURCE_ROOT))
 from vta_protocol import VERSION as PROTOCOL  # noqa: E402
 from vta_protocol.runtime import PRODUCT_VERSION as PRODUCT  # noqa: E402
+from blendcap_vta_runtime import (  # noqa: E402
+    INTERNAL_TEST, PRODUCTION, PROFILE_FILE, RuntimeConfigurationError, engine_local_appdata,
+    installed_profile, managed_data_root, profile_marker,
+)
 COMPONENTS = ("engine", "control", "body", "analysis", "analysis_source", "models")
 REUSE_MIN_BYTES = 64 * 1024 * 1024
 PACKAGE_MANIFEST_LIMIT = 32_000_000
+SUPPORTED_BLENDER_SERIES = {(5, 2), (5, 3)}
+EXPERIMENTAL_BLENDER_SERIES = {(5, 0), (5, 1)}
 ROUTE_OWNER = {"control_python": "control", "body_python": "body",
                "analysis_python": "analysis", "body_root": "body",
                "kinesia_root": "analysis_source", "sam3_checkpoint": "models"}
@@ -74,7 +86,8 @@ def atomic_json(path: Path, value: dict) -> None:
         temp.unlink(missing_ok=True)
 
 
-def log_event(data_root: Path, operation: str, state: str, message: str = "") -> None:
+def log_event(data_root: Path, operation: str, state: str, message: str = "", *,
+              stage: str | None = None, elapsed_ms: int | None = None) -> None:
     """Small support log; never records a key, entitlement, or environment dump."""
     folder = data_root / "logs"
     folder.mkdir(parents=True, exist_ok=True)
@@ -85,20 +98,31 @@ def log_event(data_root: Path, operation: str, state: str, message: str = "") ->
         os.replace(path, rotated)
     row = dict(at=datetime.now(timezone.utc).isoformat(), operation=operation,
                state=state, message=message[:300])
+    if stage is not None:
+        row.update(stage=stage, elapsed_ms=elapsed_ms)
     with path.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(row, sort_keys=True) + "\n")
 
 
-def regular(path: Path, root: Path) -> None:
-    if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+def linked(info: os.stat_result) -> bool:
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def regular(path: Path, root: Path) -> os.stat_result:
+    """Validate a member beneath the resolved package root and return its metadata."""
+    try:
+        info = path.lstat()
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ValueError("Package file is missing, linked, or outside its root") from exc
+    if not stat.S_ISREG(info.st_mode) or linked(info) or not path.resolve().is_relative_to(root):
         raise ValueError("Package file is missing, linked, or outside its root")
-    current = path.parent
-    while current != root.parent:
-        if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
+    for current in path.parents:
+        if linked(current.lstat()):
             raise ValueError("Package directory link rejected")
         if current == root:
             break
-        current = current.parent
+    return info
 
 
 def safe_destination(root: Path, rel: Path) -> Path:
@@ -111,6 +135,12 @@ def safe_destination(root: Path, rel: Path) -> Path:
         if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
             raise ValueError("Linked release member rejected")
     return current
+
+
+def reject_linked_ancestors(path: Path) -> None:
+    for entry in (path, *path.parents):
+        if entry.is_symlink() or entry.is_junction():
+            raise ValueError("StudioFree installation path contains a linked directory or file")
 
 
 def verify_payload(root: Path, *, complete: bool = True, allow_owner_blend: bool = False,
@@ -141,14 +171,15 @@ def verify_payload(root: Path, *, complete: bool = True, allow_owner_blend: bool
             raise ValueError("Duplicate package member")
         seen.add(name.casefold())
         path = root / rel
-        regular(path, root)
-        if path.stat().st_size != row["bytes"] or digest(path) != row["sha256"]:
+        info = regular(path, root)
+        if info.st_size != row["bytes"] or digest(path) != row["sha256"]:
             raise ValueError(f"Package hash mismatch: {name}")
     actual = set()
     for member in root.rglob("*"):
-        if member.is_symlink() or getattr(member, "is_junction", lambda: False)():
+        info = member.lstat()
+        if linked(info):
             raise ValueError("Linked package member rejected")
-        if member.is_file():
+        if stat.S_ISREG(info.st_mode):
             actual.add(member.relative_to(root).as_posix())
     actual.discard("package.json")
     extras = actual - {row["path"] for row in files}
@@ -258,21 +289,27 @@ class BlenderCLI:
     def check_version(self) -> None:
         result = subprocess.run([str(self.exe), "--version"], env=self.env,
                                 text=True, capture_output=True, timeout=30)
-        if result.returncode or not result.stdout.startswith("Blender 5.2."):
-            raise ValueError("StudioFree MoCap currently supports Blender 5.2.x only")
+        match = re.search(r"(?m)^Blender ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ \t\r]|$)", result.stdout)
+        if result.returncode or match is None:
+            raise ValueError("The selected executable could not report a Blender version")
+        if (int(match[1]), int(match[2])) not in (SUPPORTED_BLENDER_SERIES | EXPERIMENTAL_BLENDER_SERIES):
+            raise ValueError(f"Blender {match[1]}.{match[2]}.{match[3]} is outside this installer's "
+                             "official 5.2.x and 5.3.x and experimental 5.0.x and 5.1.x ranges")
 
     def repository(self) -> Path:
         output = self.command("repo-list")
         match = re.search(r'(?m)^user_default:\s*\n(?:^[ \t].*\n)*?[ \t]+directory: "([^"]+)"', output)
         if not match:
             raise ValueError("Blender user_default extension repository is missing")
-        path = Path(match.group(1)).resolve()
+        path = Path(match.group(1))
         if not path.is_absolute():
             raise ValueError("Blender repository is not a local absolute path")
         return path
 
     def install(self, archive: Path) -> Path:
-        self.command("install-file", "-r", "user_default", "-e", str(archive))
+        output = self.command("install-file", "-r", "user_default", "-e", str(archive))
+        if "Failed to write preferences:" in output:
+            raise RuntimeError("Blender could not save the enabled StudioFree extension in its user preferences")
         target = self.repository() / "blendcap"
         if not (target / "blender_manifest.toml").is_file():
             raise RuntimeError("Blender did not install the StudioFree extension")
@@ -282,13 +319,24 @@ class BlenderCLI:
         if not self.exe.is_file():
             return False
         if (self.repository() / "blendcap").exists():
-            self.command("remove", "blendcap")
+            self.command("remove", "user_default.blendcap")
         return True
 
 
 class Lifecycle:
     def __init__(self, program: Path, data: Path, blender: BlenderCLI, *, smoke=None,
-                 internal_validation: bool = False):
+                 internal_validation: bool = False, managed_profile: bool = False,
+                 operation: str | None = None):
+        self.profile = INTERNAL_TEST if internal_validation else PRODUCTION
+        self.managed_profile = managed_profile
+        self.operation = operation
+        if managed_profile:
+            expected_data = managed_data_root(self.profile)
+            expected_program = expected_data.parent / "Programs" / expected_data.name
+            if data != expected_data or program != expected_program:
+                raise ValueError("Installer roots differ from the selected StudioFree install profile")
+            for path in (program, data):
+                reject_linked_ancestors(path)
         self.program = program.resolve()
         self.data = data.resolve()
         if self.program == self.data or self.program.is_relative_to(self.data) or self.data.is_relative_to(self.program):
@@ -299,6 +347,69 @@ class Lifecycle:
         self.record_path = self.program / "install-record.json"
         self.current_path = self.data / "current.json"
         self.runtime_path = self.data / "config" / "runtime.json"
+        if managed_profile:
+            for path in (self.record_path, self.current_path, self.runtime_path,
+                         self.program / "releases", self.program / "staging",
+                         self.data / "logs" / "maintenance.jsonl",
+                         self.data / "logs" / "maintenance.previous.jsonl",
+                         engine_local_appdata(self.data, self.profile) / "VTA" / "license" / "entitlement.dpapi"):
+                reject_linked_ancestors(path)
+
+    @contextmanager
+    def _stage(self, name: str):
+        if self.operation is None:
+            yield
+            return
+        with suppress(OSError):
+            print(f"STUDIOFREE_STAGE={name}", flush=True)
+        with suppress(OSError):
+            log_event(self.data, self.operation, "stage-started", stage=name)
+        started = perf_counter()
+        state = "stage-failed"
+        try:
+            yield
+            state = "stage-succeeded"
+        finally:
+            with suppress(OSError):
+                log_event(self.data, self.operation, state, stage=name,
+                          elapsed_ms=round((perf_counter() - started) * 1000))
+
+    def _adapter_target(self, current: dict | None, *, repair_archive: Path | None = None) -> Path:
+        with self._stage("blender-repository"):
+            target = self.blender.repository() / "blendcap"
+        if self.managed_profile:
+            reject_linked_ancestors(target / PROFILE_FILE)
+            if current and Path(current["adapter"]) != target.resolve():
+                raise ValueError("Blender extension location differs from the StudioFree install record")
+            if target.exists():
+                try:
+                    profile = installed_profile(target) if current else None
+                except RuntimeConfigurationError:
+                    profile = None
+                if current and profile is None and repair_archive is not None:
+                    with ZipFile(repair_archive) as extension:
+                        files = (safe_destination(target, Path(name)) for name in
+                                 ("blender_manifest.toml", "blendcap_vta_runtime.py"))
+                        if all(path.is_file() and path.read_bytes() == extension.read(path.name) for path in files):
+                            profile = self.profile
+                if profile != self.profile:
+                    raise ValueError("Another StudioFree or BlendCap extension already uses this Blender profile. Select a clean Blender installation or Windows account.")
+        elif not current and target.exists():
+            raise ValueError("An unmanaged StudioFree extension already exists; choose a clean Blender profile or migrate it first")
+        return target
+
+    def _check_adapter_archive(self, archive: Path) -> None:
+        if self.managed_profile:
+            with ZipFile(archive) as extension:
+                if PROFILE_FILE not in extension.namelist() or extension.read(PROFILE_FILE) != profile_marker(self.profile):
+                    raise ValueError("StudioFree extension archive has a missing or mismatched install profile")
+
+    def _install_adapter(self, archive: Path) -> Path:
+        with self._stage("blender-integration"):
+            adapter = self.blender.install(archive)
+            if self.managed_profile and installed_profile(adapter) != self.profile:
+                raise RuntimeError("Blender did not install the matching StudioFree extension profile")
+        return adapter
 
     def record(self) -> dict:
         if not self.record_path.is_file():
@@ -335,11 +446,10 @@ class Lifecycle:
         request = dict(protocol="vta-engine", version=PROTOCOL, kind="request",
                        request_id=uuid4().hex, operation="license-status", payload={})
         env = os.environ.copy()
-        # A disposable lifecycle test never reads the owner's entitlement.
-        env["LOCALAPPDATA"] = str(self.data.parent)
+        env["LOCALAPPDATA"] = str(engine_local_appdata(self.data, self.profile))
         result = subprocess.run([str(release / "engine" / "vta_engine.exe")],
                                 input=json.dumps(request).encode(), capture_output=True,
-                                env=env, timeout=30)
+                                cwd=release / "engine", env=env, timeout=30)
         lines = result.stdout.splitlines()
         if result.returncode or len(lines) < 2:
             raise RuntimeError("Compiled engine status smoke failed")
@@ -349,27 +459,51 @@ class Lifecycle:
                 reply.get("operation") != "license-status"):
             raise RuntimeError("Compiled engine protocol/status smoke failed")
 
+    def _verify_incoming(self, payload: Path, *, require_internal: bool = False) -> dict:
+        with self._stage("blender-version"):
+            self.blender.check_version()
+        with self._stage("verify-incoming"):
+            manifest = verify_payload(payload, allow_internal=self.internal_validation)
+            if require_internal and not manifest.get("internal_test"):
+                raise ValueError("Internal validation requires an internal-test payload")
+        return manifest
+
+    def apply(self, payload: Path) -> tuple[str, str | int]:
+        manifest = self._verify_incoming(payload, require_internal=self.internal_validation)
+        current = self.current()
+        if current and current["active"] == manifest["build_id"]:
+            return "Repaired", len(self._repair(payload, manifest, current))
+        return "Installed", self._install(payload, manifest, current)
+
     def install(self, payload: Path, *, fail_after: str = "") -> str:
-        self.blender.check_version()
-        manifest = verify_payload(payload, allow_internal=self.internal_validation)
+        manifest = self._verify_incoming(payload)
+        return self._install(payload, manifest, self.current(), fail_after=fail_after)
+
+    def _install(self, payload: Path, manifest: dict, old: dict | None, *, fail_after: str = "") -> str:
         identity = manifest["build_id"]
-        old = self.current()
         if old and Path(old["blender"]).resolve() != self.blender.exe:
             raise ValueError("Update must use the Blender installation selected for the active release")
-        if old is None and (self.blender.repository() / "blendcap").exists():
-            raise ValueError("An unmanaged StudioFree extension already exists; choose a clean Blender profile or migrate it first")
+        self._adapter_target(old)
+        self._check_adapter_archive(payload / "blendcap.zip")
+        if self.managed_profile and old is None and self.runtime_path.exists():
+            raise ValueError("An unmanaged StudioFree runtime configuration already exists")
         destination = self.release(identity)
         if destination.exists():
-            verify_payload(destination, allow_owner_blend=True,
-                           allow_internal=self.internal_validation)
+            with self._stage("verify-staged"):
+                verify_payload(destination, allow_owner_blend=True, allow_internal=self.internal_validation)
+            if digest(destination / "package.json") != digest(payload / "package.json"):
+                raise ValueError("This build ID already exists with a different package manifest")
         else:
             staging = self.program / "staging" / uuid4().hex
             staging.parent.mkdir(parents=True, exist_ok=True)
             try:
                 prior_root = self.release(old["active"]) if old else None
-                copy_release(payload, staging, manifest, prior_root,
-                             allow_internal=self.internal_validation)
-                verify_payload(staging, allow_internal=self.internal_validation)
+                with self._stage("release-copy"):
+                    copy_release(payload, staging, manifest, prior_root, allow_internal=self.internal_validation)
+                with self._stage("verify-staged"):
+                    staged = verify_payload(staging, allow_internal=self.internal_validation)
+                    if staged != manifest:
+                        raise ValueError("Package manifest changed during release staging")
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(staging, destination)
             finally:
@@ -381,16 +515,16 @@ class Lifecycle:
             atomic_json(self.record_path, record)
         if fail_after == "stage":
             raise RuntimeError("Injected failure after stage")
-        self.smoke(destination)
+        with self._stage("engine-check"):
+            self.smoke(destination)
         if fail_after == "smoke":
             raise RuntimeError("Injected engine smoke failure")
         previous_zip = self.release(old["active"]) / "blendcap.zip" if old else None
         try:
-            adapter = self.blender.install(destination / "blendcap.zip")
+            adapter = self._install_adapter(destination / "blendcap.zip")
             if fail_after == "extension":
                 raise RuntimeError("Injected extension install failure")
             runtime = self._runtime(destination, adapter)
-            from zipfile import ZipFile
             with ZipFile(destination / "blendcap.zip") as archive:
                 manifest_text = archive.read("blender_manifest.toml").decode("utf-8")
             if f'version = "{PRODUCT}"' not in manifest_text:
@@ -400,21 +534,22 @@ class Lifecycle:
             # Runtime config is written first while Blender is closed. On crash
             # before current.json, the previous pointer remains and repair can
             # reselect it. The installer must require Blender to be closed.
-            prior_runtime = self.runtime_path.read_bytes() if self.runtime_path.is_file() else None
-            try:
-                atomic_json(self.runtime_path, runtime)
-                atomic_json(self.current_path, dict(schema="studiofree-current", version=1,
-                                                    active=identity,
-                                                    previous=(old["active"] if old and old["active"] != identity else old.get("previous") if old else None),
-                                                    blender=str(self.blender.exe), adapter=str(adapter)))
-            except Exception:
-                if prior_runtime is None:
-                    self.runtime_path.unlink(missing_ok=True)
-                else:
-                    temp = self.runtime_path.with_suffix(".restore")
-                    temp.write_bytes(prior_runtime)
-                    os.replace(temp, self.runtime_path)
-                raise
+            with self._stage("runtime-configuration"):
+                prior_runtime = self.runtime_path.read_bytes() if self.runtime_path.is_file() else None
+                try:
+                    atomic_json(self.runtime_path, runtime)
+                    atomic_json(self.current_path, dict(schema="studiofree-current", version=1,
+                                                        active=identity,
+                                                        previous=(old["active"] if old and old["active"] != identity else old.get("previous") if old else None),
+                                                        blender=str(self.blender.exe), adapter=str(adapter)))
+                except Exception:
+                    if prior_runtime is None:
+                        self.runtime_path.unlink(missing_ok=True)
+                    else:
+                        temp = self.runtime_path.with_suffix(".restore")
+                        temp.write_bytes(prior_runtime)
+                        os.replace(temp, self.runtime_path)
+                    raise
             return identity
         except Exception:
             if previous_zip and previous_zip.is_file():
@@ -427,36 +562,47 @@ class Lifecycle:
             raise
 
     def repair(self, payload: Path) -> list[str]:
-        self.blender.check_version()
-        manifest = verify_payload(payload, allow_internal=self.internal_validation)
-        current = self.current()
+        manifest = self._verify_incoming(payload)
+        return self._repair(payload, manifest, self.current())
+
+    def _repair(self, payload: Path, manifest: dict, current: dict | None) -> list[str]:
         if current is None or manifest["build_id"] != current["active"]:
             raise ValueError("Repair requires the matching active full installer")
         if Path(current["blender"]).resolve() != self.blender.exe:
             raise ValueError("Repair must use the Blender installation selected for the active release")
+        self._check_adapter_archive(payload / "blendcap.zip")
+        self._adapter_target(current, repair_archive=payload / "blendcap.zip")
         destination = self.release(current["active"])
+        installed_manifest = safe_destination(destination, Path("package.json"))
+        if installed_manifest.is_file() and digest(installed_manifest) != digest(payload / "package.json"):
+            raise ValueError("Repair requires the original package manifest for this build")
         changed = []
-        for row in manifest["files"]:
-            rel = safe_member(row["path"])
-            target = safe_destination(destination, rel)
-            if not target.is_file() or target.stat().st_size != row["bytes"] or digest(target) != row["sha256"]:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                temporary = target.with_name(target.name + "." + uuid4().hex + ".tmp")
-                try:
-                    shutil.copyfile(payload / rel, temporary)
-                    if digest(temporary) != row["sha256"]:
-                        raise ValueError("Repair copy hash mismatch")
-                    os.replace(temporary, target)
-                finally:
-                    temporary.unlink(missing_ok=True)
-                changed.append(row["path"])
-        if not (destination / "package.json").is_file():
-            shutil.copyfile(payload / "package.json", destination / "package.json")
-        verify_payload(destination, allow_owner_blend=True,
-                       allow_internal=self.internal_validation)
-        self.smoke(destination)
-        adapter = self.blender.install(destination / "blendcap.zip")
-        atomic_json(self.runtime_path, self._runtime(destination, adapter))
+        with self._stage("repair-files"):
+            for row in manifest["files"]:
+                rel = safe_member(row["path"])
+                target = safe_destination(destination, rel)
+                if not target.is_file() or target.stat().st_size != row["bytes"] or digest(target) != row["sha256"]:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    temporary = target.with_name(target.name + "." + uuid4().hex + ".tmp")
+                    try:
+                        shutil.copyfile(payload / rel, temporary)
+                        if digest(temporary) != row["sha256"]:
+                            raise ValueError("Repair copy hash mismatch")
+                        os.replace(temporary, target)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+                    changed.append(row["path"])
+            if not installed_manifest.is_file():
+                shutil.copyfile(payload / "package.json", installed_manifest)
+        with self._stage("verify-staged"):
+            staged = verify_payload(destination, allow_owner_blend=True, allow_internal=self.internal_validation)
+            if staged != manifest:
+                raise ValueError("Package manifest changed during repair")
+        with self._stage("engine-check"):
+            self.smoke(destination)
+        adapter = self._install_adapter(destination / "blendcap.zip")
+        with self._stage("runtime-configuration"):
+            atomic_json(self.runtime_path, self._runtime(destination, adapter))
         return changed
 
     def rollback(self) -> str:
@@ -465,13 +611,15 @@ class Lifecycle:
             raise ValueError("No retained previous release")
         if Path(current["blender"]).resolve() != self.blender.exe:
             raise ValueError("Rollback must use the Blender installation selected for the active release")
+        self._adapter_target(current)
         previous = self.release(current["previous"])
         verify_payload(previous, allow_owner_blend=True,
                        allow_internal=self.internal_validation)
+        self._check_adapter_archive(previous / "blendcap.zip")
         self.smoke(previous)
         old = self.release(current["active"])
         try:
-            adapter = self.blender.install(previous / "blendcap.zip")
+            adapter = self._install_adapter(previous / "blendcap.zip")
             atomic_json(self.runtime_path, self._runtime(previous, adapter))
             atomic_json(self.current_path, dict(current, active=current["previous"], previous=current["active"], adapter=str(adapter)))
         except Exception:
@@ -484,6 +632,8 @@ class Lifecycle:
         current = self.current()
         record = self.record()
         if current:
+            if self.blender.exe.is_file() and self.managed_profile:
+                self._adapter_target(current)
             if not self.blender.remove():
                 log_event(self.data, "uninstall", "extension-removal-deferred",
                           "Blender is unavailable; application files will be removed")
@@ -513,6 +663,8 @@ def main() -> None:
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--internal-validation", action="store_true",
                         help="Explicitly permit a marked internal-test payload in an isolated install")
+    parser.add_argument("--managed-profile", action="store_true",
+                        help="Use the installer-managed Blender and StudioFree data profile")
     args = parser.parse_args()
     if args.operation in ("apply", "install", "repair") and args.payload is None:
         parser.error("install/repair requires --payload")
@@ -524,18 +676,16 @@ def main() -> None:
             args.blender = Path(read_json(current_path, 4096)["blender"])
     cli = BlenderCLI(args.blender, allow_missing=args.operation == "uninstall") if args.blender else None
     lifecycle = Lifecycle(args.program_root, args.data_root, cli,
-                          internal_validation=args.internal_validation)
+                          internal_validation=args.internal_validation, managed_profile=args.managed_profile,
+                          operation=args.operation if args.operation in ("apply", "install", "repair") else None)
     try:
-        log_event(args.data_root, args.operation, "started")
+        log_event(lifecycle.data, args.operation, "started")
         if args.operation == "apply":
-            incoming = verify_payload(args.payload, allow_internal=args.internal_validation)
-            if args.internal_validation and not incoming.get("internal_test"):
-                raise ValueError("Internal validation requires an internal-test payload")
-            current = lifecycle.current()
-            if current and current["active"] == incoming["build_id"]:
-                print("Repaired", len(lifecycle.repair(args.payload)), "files")
+            action, result = lifecycle.apply(args.payload)
+            if action == "Repaired":
+                print(action, result, "files")
             else:
-                print("Installed", lifecycle.install(args.payload))
+                print(action, result)
         elif args.operation == "install":
             print("Installed", lifecycle.install(args.payload))
         elif args.operation == "repair":
@@ -545,9 +695,9 @@ def main() -> None:
         else:
             lifecycle.uninstall()
             print("StudioFree MoCap application files removed; entitlement and projects preserved")
-        log_event(args.data_root, args.operation, "succeeded")
+        log_event(lifecycle.data, args.operation, "succeeded")
     except Exception as exc:
-        log_event(args.data_root, args.operation, "failed", str(exc))
+        log_event(lifecycle.data, args.operation, "failed", str(exc))
         print(f"StudioFree maintenance failed: {exc}", file=sys.stderr)
         raise SystemExit(1)
 

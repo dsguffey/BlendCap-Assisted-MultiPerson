@@ -12,6 +12,7 @@ param(
     [Parameter(Mandatory = $true)][string]$OpenCV4Archive,
     [Parameter(Mandatory = $true)][string]$OpenCV5Archive,
     [Parameter(Mandatory = $true)][string]$OpenH264Source,
+    [Parameter(Mandatory = $true)][string]$OpenBLASSource,
     [string]$Blender = 'C:\Design\Programs\Blender5.2\blender.exe',
     [string]$Python = 'C:\Users\dsguf\AppData\Local\Python\bin\python.exe',
     [string]$NuitkaPython = '',
@@ -20,6 +21,7 @@ param(
     [string]$SignToolName = '',
     [string]$SignToolCommand = '',
     [string]$ExpectedPublisherThumbprint = '',
+    [string]$ArtifactSigningConfig = '',
     [string]$TestTrustPem = '',
     [string]$TestSignatureVerifier = '',
     [switch]$TestProduct,
@@ -42,13 +44,29 @@ if ($InternalValidation -and -not $TestProduct) {
 if ($TestProduct -and -not $InternalValidation -and -not $SkipInstaller) {
     throw 'Test installers require -InternalValidation so they cannot use the customer AppId or installation root.'
 }
+$publisherVerifier = Join-Path $public 'tools\verify_studiofree_publisher.ps1'
+$artifactPublisher = $null
+if ($ArtifactSigningConfig) {
+    if ($TestProduct -or $SignToolName -or $SignToolCommand -or $ExpectedPublisherThumbprint -or
+        $TestTrustPem -or $TestSignatureVerifier) {
+        throw 'Artifact Signing is a production signing option and cannot be combined with another signing or test mode.'
+    }
+    $ArtifactSigningConfig = (Resolve-Path -LiteralPath $ArtifactSigningConfig).Path
+    $artifactSigner = Join-Path $public 'tools\studiofree_artifact_signing.ps1'
+    $artifactPublisher = & $artifactSigner -Config $ArtifactSigningConfig
+    $signingShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $SignToolName = 'studiofree_artifact_signing'
+    # Inno expands $q and $f. Literal quotes in the CLI string can be split by ISCC.
+    $SignToolCommand = '$q{0}$q -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $q{1}$q -Config $q{2}$q -Target $f' -f `
+        $signingShell.Replace('$', '$$'), $artifactSigner.Replace('$', '$$'), $ArtifactSigningConfig.Replace('$', '$$')
+}
 if ([bool]$SignToolName -ne [bool]$SignToolCommand) {
     throw 'Provide both -SignToolName and -SignToolCommand to enable Inno Setup signing.'
 }
 if (-not $TestProduct -and -not $SignToolName) {
-    throw 'A production installer requires Authenticode signing. Provide -SignToolName and -SignToolCommand.'
+    throw 'A production installer requires Authenticode signing. Provide -ArtifactSigningConfig or an explicit SignTool.'
 }
-if (-not $TestProduct -and $ExpectedPublisherThumbprint -notmatch '^[0-9a-fA-F]{40}$') {
+if (-not $TestProduct -and -not $artifactPublisher -and $ExpectedPublisherThumbprint -notmatch '^[0-9a-fA-F]{40}$') {
     throw 'A production installer requires the expected publisher certificate SHA-1 thumbprint.'
 }
 if ([bool]$TestTrustPem -ne [bool]$TestSignatureVerifier) {
@@ -76,6 +94,7 @@ $ffmpeg5Source = (Resolve-Path -LiteralPath $FFmpeg5Source).Path
 $opencv4Archive = (Resolve-Path -LiteralPath $OpenCV4Archive).Path
 $opencv5Archive = (Resolve-Path -LiteralPath $OpenCV5Archive).Path
 $openh264Source = (Resolve-Path -LiteralPath $OpenH264Source).Path
+$openblasSource = (Resolve-Path -LiteralPath $OpenBLASSource).Path
 $testTemp = New-Item -ItemType Directory -Force -Path (Join-Path $public '.build\test-temp')
 $env:TEMP = $testTemp.FullName
 $env:TMP = $testTemp.FullName
@@ -115,7 +134,7 @@ try {
         '--output', $stage,
         '--ffmpeg4-source', $ffmpeg4Source, '--ffmpeg5-source', $ffmpeg5Source,
         '--opencv4-archive', $opencv4Archive, '--opencv5-archive', $opencv5Archive,
-        '--openh264-source', $openh264Source
+        '--openh264-source', $openh264Source, '--openblas-source', $openblasSource
     )
     if ($InternalValidation) {
         $releaseArgs += @('--internal-components', $componentsFile, '--internal-validation')
@@ -149,23 +168,26 @@ try {
         $innoArgsFile = Join-Path $testTemp.FullName ('inno-args-' + [guid]::NewGuid().ToString('N') + '.json')
         try {
             ConvertTo-Json -InputObject $innoArgs -Compress | Set-Content -LiteralPath $innoArgsFile -Encoding UTF8
-            & $python -c 'import json, subprocess, sys; args=json.load(open(sys.argv[2], encoding="utf-8-sig")); sys.exit(subprocess.call([sys.argv[1]] + args))' $compiler $innoArgsFile
+            & $python -c 'import json, os, subprocess, sys; args=json.load(open(sys.argv[2], encoding="utf-8-sig")); env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}; sys.exit(subprocess.call([sys.argv[1]] + args, env=env))' $compiler $innoArgsFile
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
         } finally {
             Remove-Item -LiteralPath $innoArgsFile -ErrorAction SilentlyContinue
         }
-        $installer = Get-ChildItem -LiteralPath $output.FullName -Filter '*.exe' -File |
-            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        if ($SignToolName) {
+        $installerName = 'StudioFreeMoCap-' + $productVersion
+        if ($InternalValidation) { $installerName += '-INTERNAL-TEST' }
+        $installer = Get-Item -LiteralPath (Join-Path $output.FullName ($installerName + '.exe'))
+        if ($artifactPublisher) {
+            & $publisherVerifier -Target $installer.FullName -ExpectedSubject $artifactPublisher.publisher_subject `
+                -ExpectedProfileEku $artifactPublisher.profile_eku -RequireCommercialInstaller
+        } elseif (-not $TestProduct) {
+            & $publisherVerifier -Target $installer.FullName -ExpectedThumbprint $ExpectedPublisherThumbprint `
+                -RequireCommercialInstaller
+        } elseif ($SignToolName) {
             $signature = Get-AuthenticodeSignature -LiteralPath $installer.FullName
             if (-not $signature.SignerCertificate) { throw 'Installer has no Authenticode signer.' }
             if ($ExpectedPublisherThumbprint -and
                 $signature.SignerCertificate.Thumbprint -ne $ExpectedPublisherThumbprint) {
                 throw 'Installer signer does not match the expected publisher certificate.'
-            }
-            if (-not $TestProduct -and
-                $signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer) {
-                throw 'A production publisher certificate cannot be self-signed.'
             }
             if ($TestTrustPem) {
                 $testRoot = (Resolve-Path -LiteralPath $TestTrustPem).Path
@@ -180,7 +202,9 @@ try {
         $packageArgs = @('tools\package_distribution.py', '--installer', $installer.FullName,
                          '--payload', (Join-Path $stage 'payload'), '--output', $distribution)
         if ($InternalValidation) { $packageArgs += '--internal-validation' }
-        if (-not $InternalValidation) {
+        if ($artifactPublisher) {
+            $packageArgs += @('--artifact-signing-config', $ArtifactSigningConfig)
+        } elseif (-not $InternalValidation) {
             $packageArgs += @('--expected-publisher-thumbprint', $ExpectedPublisherThumbprint)
         }
         & $python @packageArgs

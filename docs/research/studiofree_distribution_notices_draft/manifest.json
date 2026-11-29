@@ -26,10 +26,40 @@
       "origin": "https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html"
     },
     {
+      "path": "additional/Engine-NumPy-2.3.4-Windows-LICENSE.txt",
+      "bytes": 46841,
+      "sha256": "596b953e1dcbe829b32ae444387efa15003fc6abdeca8a2179f364a6364c286e",
+      "origin": "PyPI numpy-2.3.4-cp312-cp312-win_amd64.whl:numpy-2.3.4.dist-info/LICENSE.txt (engine compilation report)"
+    },
+    {
       "path": "additional/Fast-SAM-3D-Body-LICENSE.txt",
       "bytes": 1102,
       "sha256": "bee5ca20b923eea343759bb4b06d706086e5af322e634f3e229e5515ee11f701",
       "origin": "public source models/fast-sam-3d-body/LICENSE; absent from staged ZIP"
+    },
+    {
+      "path": "additional/Intel-OpenMP-2025.1.1.9-LICENSE.txt",
+      "bytes": 4090,
+      "sha256": "6c00ae54b2a610ea009e0f5c5d3aa79023eb694c7fb72857654c53c6e99d7c97",
+      "origin": "https://api.nuget.org/v3-flatcontainer/intelopenmp.redist.win/2025.1.1.9/intelopenmp.redist.win.2025.1.1.9.nupkg#license.txt"
+    },
+    {
+      "path": "additional/Intel-OpenMP-2025.1.1.9-THIRD-PARTY-PROGRAMS.txt",
+      "bytes": 31578,
+      "sha256": "f8ce918fe7311ce279e68380a2e233f8a42b1cd3dda8f4c48d6de97a0255c1d7",
+      "origin": "https://api.nuget.org/v3-flatcontainer/intelopenmp.redist.win/2025.1.1.9/intelopenmp.redist.win.2025.1.1.9.nupkg#share/doc/compiler/licensing/openmp/third-party-programs.txt"
+    },
+    {
+      "path": "additional/Intel-OpenMP-2025.3.2.833-LICENSE.txt",
+      "bytes": 4090,
+      "sha256": "6c00ae54b2a610ea009e0f5c5d3aa79023eb694c7fb72857654c53c6e99d7c97",
+      "origin": "https://api.nuget.org/v3-flatcontainer/intelopenmp.redist.win/2025.3.2.833/intelopenmp.redist.win.2025.3.2.833.nupkg#license.txt"
+    },
+    {
+      "path": "additional/Intel-OpenMP-2025.3.2.833-THIRD-PARTY-PROGRAMS.txt",
+      "bytes": 31578,
+      "sha256": "f8ce918fe7311ce279e68380a2e233f8a42b1cd3dda8f4c48d6de97a0255c1d7",
+      "origin": "https://api.nuget.org/v3-flatcontainer/intelopenmp.redist.win/2025.3.2.833/intelopenmp.redist.win.2025.3.2.833.nupkg#share/doc/compiler/licensing/openmp/third-party-programs.txt"
     },
     {
       "path": "additional/MHR-v1.0.1-LICENSE.txt",
@@ -38,10 +68,34 @@
       "origin": "https://raw.githubusercontent.com/facebookresearch/MHR/v1.0.1/LICENSE"
     },
     {
+      "path": "additional/Nuitka-4.3.5-LICENSE-RUNTIME.txt",
+      "bytes": 2649,
+      "sha256": "20ff0ae581adf436a7b06e50e67a6c8913aec1ea4e60dba138d0a0bee7ee520c",
+      "origin": "https://raw.githubusercontent.com/Nuitka/Nuitka/4.3.5/LICENSE-RUNTIME.txt"
+    },
+    {
+      "path": "additional/Nuitka-4.3.5-LICENSE.txt",
+      "bytes": 34523,
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "origin": "https://raw.githubusercontent.com/Nuitka/Nuitka/4.3.5/LICENSE.txt"
+    },
+    {
       "path": "additional/OpenAI-CLIP-LICENSE.txt",
       "bytes": 1064,
       "sha256": "987e63b32f6c89ff5160e429458a872ff048e6860b590a3912e938f9da8f14db",
       "origin": "https://raw.githubusercontent.com/openai/CLIP/main/LICENSE"
+    },
+    {
+      "path": "additional/OpenSSL-3.0.16-LICENSE.txt",
+      "bytes": 10175,
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "origin": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.0.16/LICENSE.txt"
+    },
+    {
+      "path": "additional/XZ-5.2.5-COPYING.txt",
+      "bytes": 2775,
+      "sha256": "bcb02973ef6e87ea73d331b3a80df7748407f17efdb784b61b47e0e610d3bb5c",
+      "origin": "https://raw.githubusercontent.com/tukaani-project/xz/v5.2.5/COPYING"
     },
     {
       "path": "additional/cuDNN-9.19.0-EULA.html",
@@ -66,6 +120,12 @@
       "bytes": 1533,
       "sha256": "bd8ef15597b3b292f3bb0feed9701c1ace5bcebe07f28fb5047ec8d3d89471b1",
       "origin": "https://raw.githubusercontent.com/ppwwyyxx/cocoapi/master/license.txt"
+    },
+    {
+      "path": "additional/zlib-LICENSE.html",
+      "bytes": 2895,
+      "sha256": "cf933153e9a60533c56fd1dcd555b15bff9a81c3468b5df1dc99aa7866c8b5fd",
+      "origin": "https://zlib.net/zlib_license.html"
     },
     {
       "path": "blendcap-zip/LICENSE",

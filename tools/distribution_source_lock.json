@@ -33,6 +33,36 @@
       }
     }
   },
+  "analysis_openblas": {
+    "dll_path": "analysis/Lib/site-packages/numpy.libs/libopenblas64__v0.3.23-293-gc2f4bdbb-gcc_10_3_0-2bde3a66a51006b2b53eb373ff767a3f.dll",
+    "dll_sha256": "57b87772bf676b5c2d718c79dddc9f039d79ec3319fee1398cc305adff7b69e5",
+    "archives": {
+      "openblas-c2f4bdb.tar.gz": {
+        "url": "https://codeload.github.com/OpenMathLib/OpenBLAS/tar.gz/c2f4bdbbb43a1d20a7342f40122e18e573ce436a",
+        "sha256": "9c0f2b8d1f6839f8b0d1309417e06d38eabfa76ba52d9fe80f79df496d5afddc"
+      },
+      "openblas-libs-f48875d.tar.gz": {
+        "url": "https://codeload.github.com/MacPython/openblas-libs/tar.gz/f48875da78dba1a2cee8f0046fb70a84c1b5ff3b",
+        "sha256": "4391bf9ce99b615fd04971a75e06f2270033e8e939518a158fa09882bfef99a8"
+      },
+      "rtools-ucrt-c5344cc.tar.gz": {
+        "url": "https://codeload.github.com/r-windows/rtools-ucrt/tar.gz/c5344cc8c7e310ee4eee513b2381af2e75d65cb9",
+        "sha256": "6540c9aeb9234f7438401257c1aacdeaaee8ef3d3877b14df50319042a1cd12f"
+      },
+      "gcc-10.3.0.tar.xz": {
+        "url": "https://ftp.gnu.org/gnu/gcc/gcc-10.3.0/gcc-10.3.0.tar.xz",
+        "sha256": "64f404c1a650f27fc33da242e1f2df54952e3963a49e06e73f6940f3223ac344"
+      }
+    }
+  },
+  "native_notice_payloads": {
+    "analysis/Lib/site-packages/torch/lib/libiomp5md.dll": "eb14cf741b10a6ca176acded284bff7b069e421f49927e28fef9685c6f62abf3",
+    "analysis/Lib/site-packages/torch/lib/libiompstubs5md.dll": "3707fae5baa5c77da4a355d9977cf132251310db89923bf944b1da6dec702922",
+    "body/Lib/site-packages/torch/lib/libiomp5md.dll": "15e6f874a53cb54a8e266099c8da92484c6f50301d117f9a5443846e9ece90b5",
+    "body/Lib/site-packages/torch/lib/libiompstubs5md.dll": "92be85f03b359588d69d68b090880551c222e4a3837b1d2dedede767c3b6be2f",
+    "engine/numpy.libs/libscipy_openblas64_-860d95b1c38e637ce4509f5fa24fbf2a.dll": "860d95b1c38e637ce4509f5fa24fbf2a98ba8696f9f3d28bf184bee74ad9a325"
+  },
+  "engine_notice_nuitka_version": "4.3.5",
   "openh264_2_5_commit": "8c7008aeb6335e7d36ab0d9a023a63f82a8eaac0",
   "openh264_2_5_headers_sha256": "b826bfb9e15295858e1e23c640d3f0770ca62a4cabccfeffbe1b8574ceecbae6"
 }

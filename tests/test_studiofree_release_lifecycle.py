@@ -4,7 +4,10 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
+from subprocess import CompletedProcess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -12,6 +15,7 @@ import zipfile
 from tools import studiofree_maintenance as maintenance
 from tools import studiofree_release as release
 from tools import package_distribution
+import blendcap_vta_runtime as runtime
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +26,7 @@ def write(path, data):
     path.write_bytes(data)
 
 
-def fixture(root, name):
+def fixture(root, name, *, profile=None):
     payload = root / name
     exe = payload / "engine" / "vta_engine.exe"
     write(exe, name.encode())
@@ -43,13 +47,17 @@ def fixture(root, name):
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as package:
         package.writestr("blender_manifest.toml", f'version = "{maintenance.PRODUCT}"\n')
+        if profile is not None:
+            package.writestr(runtime.PROFILE_FILE, runtime.profile_marker(profile))
+            package.writestr("blendcap_vta_runtime.py", b"installed adapter fixture")
     write(payload / "blendcap.zip", archive.getvalue())
     files = [dict(path=p.relative_to(payload).as_posix(), bytes=p.stat().st_size,
                   sha256=release.sha256(p), component=p.relative_to(payload).parts[0])
              for p in sorted(payload.rglob("*")) if p.is_file()]
     manifest = dict(schema="studiofree-package", version=1, product_version=maintenance.PRODUCT,
                     build_id=name, fingerprint=fingerprint, protocol=maintenance.PROTOCOL,
-                    public_commit="a" * 40, private_commit="b" * 40, files=files)
+                    public_commit="a" * 40, private_commit="b" * 40, files=files,
+                    internal_test=profile == runtime.INTERNAL_TEST)
     write(payload / "package.json", json.dumps(manifest).encode())
     return payload
 
@@ -72,10 +80,10 @@ class FakeBlender:
         if self.fail:
             self.fail = False
             raise RuntimeError("Injected Blender CLI failure")
-        with zipfile.ZipFile(archive) as zip_file:
-            content = zip_file.read("blender_manifest.toml")
         target = self.root / "blendcap"
-        write(target / "blender_manifest.toml", content)
+        with zipfile.ZipFile(archive) as zip_file:
+            for name in zip_file.namelist():
+                write(target / name, zip_file.read(name))
         self.installed = archive.parent.name
         return target
 
@@ -112,6 +120,22 @@ class ReleaseLifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsafe"):
             maintenance.verify_payload(self.b)
 
+    def test_verification_rejects_windows_reparse_metadata_on_file_and_parent(self):
+        original_lstat = Path.lstat
+        models = self.a.resolve() / "models"
+        for candidate, message in ((models / "sam3.pt", "Package file is missing, linked, or outside"),
+                                   (models, "Package directory link rejected")):
+            def lstat(path):
+                info = original_lstat(path)
+                if path == candidate:
+                    return SimpleNamespace(st_mode=info.st_mode, st_size=info.st_size,
+                                           st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                return info
+
+            with self.subTest(candidate=candidate), patch.object(Path, "lstat", lstat):
+                with self.assertRaisesRegex(ValueError, message):
+                    maintenance.verify_payload(self.a)
+
     def test_internal_component_stage_cannot_be_installed(self):
         manifest = json.loads((self.a / "package.json").read_text())
         manifest["internal_test"] = True
@@ -131,6 +155,107 @@ class ReleaseLifecycleTests(unittest.TestCase):
         for name in ("..", "A.", "CON", "com1.txt", "A/B"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Invalid release ID"):
                 maintenance.release_id(name)
+
+    def test_apply_verifies_incoming_once_for_install_and_repair(self):
+        install = maintenance.Lifecycle(self.program, self.data, self.blender,
+                                        smoke=lambda path: None, operation="apply")
+        for expected in (("Installed", "A"), ("Repaired", 0)):
+            with self.subTest(expected=expected), patch.object(
+                    maintenance, "verify_payload", wraps=maintenance.verify_payload) as check:
+                self.assertEqual(install.apply(self.a), expected)
+                self.assertEqual(sum(call.args[0] == self.a for call in check.call_args_list), 1)
+                self.assertEqual(check.call_count, 2)
+        log = self.data / "logs" / "maintenance.jsonl"
+        rows = [json.loads(line) for line in log.read_text().splitlines()]
+        for stage in ("verify-incoming", "release-copy", "verify-staged", "blender-integration", "repair-files"):
+            with self.subTest(stage=stage):
+                end = next(row for row in rows if row["stage"] == stage and row["state"] == "stage-succeeded")
+                self.assertGreaterEqual(end["elapsed_ms"], 0)
+
+    def test_apply_rejects_unsupported_blender_before_incoming_scan(self):
+        with patch.object(self.blender, "check_version", side_effect=ValueError("Unsupported Blender")), \
+                patch.object(maintenance, "verify_payload") as check:
+            with self.assertRaisesRegex(ValueError, "Unsupported Blender"):
+                self.lifecycle.apply(self.a)
+            check.assert_not_called()
+
+    def test_blender_cli_accepts_official_and_experimental_series_only(self):
+        cli = maintenance.BlenderCLI(self.blender.exe)
+        for version in ("5.0.0", "5.0.1", "5.1.2", "5.2.0", "5.2.4", "5.3.0", "5.3.12"):
+            with self.subTest(version=version), patch.object(maintenance.subprocess, "run") as run:
+                run.return_value = CompletedProcess([], 0, f"Blender {version}\n\tbuild date: fixture\n", "")
+                cli.check_version()
+                self.assertEqual(run.call_args.args[0], [str(cli.exe), "--version"])
+        for version in ("4.4.0", "4.5.17", "5.4.0", "6.0.0"):
+            with self.subTest(version=version), patch.object(maintenance.subprocess, "run") as run:
+                run.return_value = CompletedProcess([], 0, f"Blender {version}\n", "")
+                with self.assertRaisesRegex(ValueError, "outside this installer's official"):
+                    cli.check_version()
+        for code, output in ((1, "Blender 5.3.0\n"), (0, "unexpected version output\n")):
+            with self.subTest(code=code, output=output), patch.object(maintenance.subprocess, "run") as run:
+                run.return_value = CompletedProcess([], code, output, "")
+                with self.assertRaisesRegex(ValueError, "could not report a Blender version"):
+                    cli.check_version()
+
+    def test_blender_cli_install_uses_the_selected_versions_repository(self):
+        cli = maintenance.BlenderCLI(self.blender.exe)
+        archive = self.a / "blendcap.zip"
+        for series in ("5.0", "5.1", "5.2", "5.3"):
+            repo = self.root / "Blender Foundation" / "Blender" / series / "extensions" / "user_default"
+            target = repo / "blendcap"
+            write(target / "blender_manifest.toml", b"fixture")
+            output = f'user_default:\n    name: "User"\n    directory: "{repo}"\n    source: "USER"\n'
+            with self.subTest(series=series), patch.object(maintenance.subprocess, "run") as run:
+                run.side_effect = (CompletedProcess([], 0, "", ""), CompletedProcess([], 0, output, ""))
+                self.assertEqual(cli.install(archive), target)
+                args = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(args, [[str(cli.exe), "--command", "extension", "install-file", "-r",
+                                         "user_default", "-e", str(archive)],
+                                        [str(cli.exe), "--command", "extension", "repo-list"]])
+
+    def test_managed_internal_profile_routes_engine_state_and_preserves_production(self):
+        local = self.root / "Local AppData"
+        data = local / "VTA-InternalTest"
+        program = local / "Programs" / data.name
+        production_entitlement = local / "VTA" / "license" / "entitlement.dpapi"
+        write(production_entitlement, b"production state")
+        payload = fixture(self.root, "QA", profile=runtime.INTERNAL_TEST)
+        adapter = self.blender.root / "blendcap"
+        marker = adapter / runtime.PROFILE_FILE
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(local)}):
+            lifecycle = maintenance.Lifecycle(program, data, self.blender,
+                                              internal_validation=True, managed_profile=True)
+            ready = dict(kind="ready", version=maintenance.PROTOCOL)
+            response = dict(kind="response", status="ok", operation="license-status")
+            output = b"\n".join(json.dumps(row).encode() for row in (ready, response))
+            with patch.object(maintenance.subprocess, "run") as process:
+                process.return_value.returncode = 0
+                process.return_value.stdout = output
+                self.assertEqual(lifecycle.install(payload), "QA")
+                self.assertEqual(process.call_args.kwargs["env"]["LOCALAPPDATA"], str(data / "engine-state"))
+                marker.unlink()
+                self.assertEqual(lifecycle.repair(payload), [])
+                self.assertEqual(runtime.installed_profile(adapter), runtime.INTERNAL_TEST)
+            marker.write_bytes(runtime.profile_marker(runtime.PRODUCTION))
+            with self.assertRaisesRegex(ValueError, "Another StudioFree or BlendCap"):
+                lifecycle.uninstall()
+            self.assertEqual(marker.read_bytes(), runtime.profile_marker(runtime.PRODUCTION))
+        self.assertEqual(production_entitlement.read_bytes(), b"production state")
+
+    def test_managed_fresh_install_refuses_existing_blendcap_without_touching_it(self):
+        local = self.root / "local"
+        data = local / "VTA-InternalTest"
+        program = local / "Programs" / data.name
+        owner_file = self.blender.root / "blendcap" / "owner.txt"
+        write(owner_file, b"owner extension")
+        payload = fixture(self.root, "QA", profile=runtime.INTERNAL_TEST)
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(local)}):
+            lifecycle = maintenance.Lifecycle(program, data, self.blender, smoke=lambda path: None,
+                                              internal_validation=True, managed_profile=True)
+            with self.assertRaisesRegex(ValueError, "Another StudioFree or BlendCap"):
+                lifecycle.install(payload)
+        self.assertEqual(owner_file.read_bytes(), b"owner extension")
+        self.assertFalse(program.exists())
 
     def test_missing_extension_removal_is_idempotent(self):
         cli = maintenance.BlenderCLI(self.blender.exe)

@@ -8,6 +8,14 @@ The complete package is still **internal-test-only**; production signing,
 distribution approval and actual clean-machine Inno EXE execution remain open.
 See [current status](current_status.md) and the [customer draft](studiofree_customer_guide.md).
 
+The [November 24 double-click QA handoff](research/studiofree_owner_laptop_qa_20261124.md)
+documents the current installer profile, the shared automatic runtime discovery,
+and the production signing and verification work that remains. The uninstall
+path uses the authenticated `control/python.exe` directly.
+
+For the current production-signing configuration, verification gates, and
+operation count, see [StudioFree production code signing](studiofree_artifact_signing.md).
+
 No owner QA file, installed Blender profile, or active VTA runtime is used by the
 tests in this document. The current development build is not a customer release.
 
@@ -54,12 +62,11 @@ The customer receives one ZIP containing the installer EXE and its `payload/`
 directory. The EXE copies from that extracted sidecar; it never downloads
 models or runtimes. This avoids Inno's large single-EXE limit.
 
-The customer target is **Windows x64 and Blender 5.2.x**. The extension manifest
-now declares 5.2.0 as its minimum. The legacy 4.2 wording in older BlendCap
-documentation is not evidence that StudioFree's current private workflow has
-been validated there. Blender is separately installed. No Blender binary is
-modified or bundled. The installer uses Blender's `extension install-file -r
-user_default -e` and `extension remove` commands.
+The official customer target is **Windows x64 and Blender 5.2.x or 5.3.x**.
+Blender 5.0.x and 5.1.x have experimental compatibility, so the extension has
+a minimum of 5.0.0. Setup rejects other series before payload copying. Blender
+is installed separately. The installer uses Blender's `extension install-file
+-r user_default -e` and `extension remove` commands.
 
 ## Ownership and retention
 
@@ -70,7 +77,7 @@ user_default -e` and `extension remove` commands.
 | `%LOCALAPPDATA%/Programs/VTA/releases/<build>` | StudioFree setup | New immutable release beside old; exact-file repair | Owned files removed |
 | `%LOCALAPPDATA%/Programs/VTA/install-record.json` | StudioFree setup | Updated with release IDs | Removed |
 | `%LOCALAPPDATA%/VTA/config/runtime.json`, `current.json` | StudioFree setup | Switches compatible engine/adapter; previous retained | Removed only when pointing to owned release |
-| Blender 5.2 `user_default/blendcap` | StudioFree setup | Reinstalled through Blender CLI | Removed through Blender CLI when Blender exists; otherwise deferred |
+| Selected Blender's `user_default/blendcap` | StudioFree setup | Reinstalled through Blender CLI | Removed through Blender CLI when Blender exists; otherwise deferred |
 | `%LOCALAPPDATA%/VTA/license/entitlement.dpapi` | User entitlement | Preserved; no new use on repair/update | Preserved |
 | `%LOCALAPPDATA%/VTA/logs` and ambiguous settings/caches | User support data | Preserved | Preserved |
 | User `.blend`, adjacent `_vta`, exports and animation | User project | Never scanned or changed | Preserved |
@@ -82,8 +89,16 @@ it never kills Blender or saves a project. On an update, the previous release
 is retained; rollback reselects its runtime and extension ZIP. All deletion
 uses a manifest file list and removes only empty directories. Unknown files are
 left in place. The entitlement is neither deleted nor deactivated on uninstall.
-The uninstaller uses packaged `control/python.exe` to run managed cleanup before
-Inno removes its payload. Blender's Python is not required. If Blender itself
+Inno's native interactive confirmation precedes verification and cleanup.
+After confirmation, its progress window shows installed-package authentication
+and managed cleanup with an indeterminate bar and verified-file counts when
+available. The native bar tracks the final installer file and registry cleanup.
+Inno holds the uninstall log exclusively for the installed app and shows the
+completion result. Authentication or managed cleanup failure aborts native
+removal with an error. The uninstall log records separate authentication and
+maintenance timings. Explicit silent-mode switches keep their native behavior.
+The uninstaller uses packaged `control/python.exe` for managed cleanup. Blender's
+Python is separate. If Blender itself
 has been removed, application cleanup proceeds, an extension-removal deferral
 is logged, and no unrelated extension directory is deleted.
 
@@ -114,13 +129,65 @@ The build does not download customer components. A package cannot be marked
 complete by pointing at an arbitrary copied development virtual environment.
 
 Windows x64, a supported NVIDIA driver/GPU for the tested inference path, and
-Blender 5.2.x remain system prerequisites. CPython/Torch/CUDA/OpenCV closure,
+an eligible Blender version are system prerequisites. CPython/Torch/CUDA/OpenCV closure,
 SAM3, SAM 3D Body, DINO, MHR and MoGe exact artifacts need a pinned portable
 component inventory before a customer installer can be built. Their final
 redistribution/provenance decision remains in the later compliance milestone.
 No final legal conclusion is made here.
 
 ## Transactions and validation
+
+Setup reads the selected Blender executable's Windows version resource on the
+picker page and again before installation. The maintenance helper confirms the
+version through Blender's CLI before verifying the incoming package.
+The picker lists compatible installs found in standard Windows locations and
+the registry, remembers a previous selection, and offers Browse for portable
+or unregistered copies. Selecting Blender 5.0 or 5.1 displays a nonblocking
+experimental notice. With Blender 4.5.17, StudioFree's New Scene transaction
+failed because the required `WorkSpace.sequencer_scene` property is absent.
+
+The Inno setup log records `StudioFree timing` lines with `elapsed_ms` for
+`blender-preflight`, `payload-copy`, `authentication`, and `maintenance`.
+Payload copy includes Inno's installation housekeeping. Setup logs the sidecar
+source and destination and the selected Blender version and path. The maintenance
+total includes the separately timed incoming verification, release copy or repair,
+staged verification, engine check, Blender repository and extension work, and
+runtime configuration. These subtimings appear in `maintenance.jsonl`, with
+stage and state fields. Setup uses Inno's copy gauge for payload copying and
+an indeterminate gauge during authentication and maintenance. The verifier
+reports completed file counts and the final inventory check in the wizard and
+setup log. Maintenance continues to display its active stage, including Blender
+integration. The file count describes only authentication, and the overall
+gauge completes after maintenance succeeds.
+Collect both logs when diagnosing a slow install.
+
+The November 27 owner confirmed laptop installation and maintenance-level
+uninstall. Operation inside StudioFree on the laptop is pending. The owner
+reported 20 minutes 13 seconds of maintenance, including about 6.2 minutes of
+incoming verification, 5.6 minutes of release copying, and 7.9 minutes of staged
+verification. The two verification passes account for about 70% of maintenance.
+The laptop's Inno copy and signed authentication timings are still unknown.
+On the same existing 15.83 GB extracted development fixture with 35,565 files,
+the original verifier took 214.4 s on its first run and 86.5 s on repeat. The
+updated verifier took 121.7 s and 97.3 s. Per-file safety, size, and digest
+checks took 119 s and 95 s of the updated runs. The inventory check took about
+2 s each time. The runs used ordinary Windows caching and showed no consistent
+wall-clock gain. In a separate warm-cache fixture with 4,608 small files, the
+median fell from 3.29 s to 2.56 s. The verifier uses the open file handle for
+both size and digest and reuses the SHA-256 provider. All member and
+staged-release checks still run.
+
+The source stabilization pass reduced repeated filesystem metadata reads in
+Python verification. It retains full SHA-256, resolved containment, link and
+reparse-point rejection, and undeclared-file checks. A development fixture with
+6,155 files and 482 MB, sampled from the extracted payload, ran in a median
+10.02 s before and 5.31 s after across four warmed runs of each implementation.
+The signed owner QA ZIP predates this Python change. The sample does not
+establish a full-payload or laptop speedup.
+
+Use 30 minutes from **Install** to **Finish** after extraction as the provisional
+laptop target. Ten minutes remains a stretch target on a fast local SSD. Both
+targets need a timed laptop run.
 
 `tools/studiofree_maintenance.py` verifies the package before staging it under
 a new release ID. It smoke-tests compiled `license-status` with disposable

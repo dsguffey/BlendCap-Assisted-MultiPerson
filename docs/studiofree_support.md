@@ -6,11 +6,15 @@ will be supplied with the commercial release.
 
 | Symptom | First check |
 | --- | --- |
-| Installer cannot find Blender | Install Blender 5.2.x separately, close it, and choose its `blender.exe` when prompted. Other versions are not validated. |
+| Installer cannot find Blender or rejects its version | Use Blender 5.2.x or 5.3.x for official support. Blender 5.0.x and 5.1.x show an experimental warning. Blender 4.5 LTS and other versions are unsupported. Close Blender and choose a discovered installation, or use **Browse** to select the portable copy's `blender.exe`. |
+| Windows shows an unexpected publisher or signature error | Check **Properties → Digital Signatures → Details** on the installer EXE. Obtain a fresh official package if Windows reports an invalid signature or the publisher fails to match the official download page. |
 | Installer reports missing or changed package files | Extract the entire official ZIP again. Keep the EXE and `payload` together. Do not bypass verification or combine versions. |
+| Installation appears slow | Check the named setup stage. If it fails or appears stalled, record the stage and approximate time spent there. Include the relevant setup and maintenance log entries. |
 | Install was interrupted or files are damaged | Keep Blender closed; rerun the matching complete installer to repair the active version. Check free disk space first. |
-| Activation fails or status is unavailable | Check the entered key and internet connection; use **Resources → Licensing → Check Status** or **Retry Validation**. A new key needs online activation. Never send the key in a support report. |
-| Video or review is unavailable | Confirm the movie still exists and that the `.blend` is accompanied by its matching `_vta` folder. Use **Load MoCap Scene** for the intended Scene. Do not replace a companion with one from another project. |
+| Activation required or key rejected | Confirm the purchase and copy the key from the matching receipt. Use **Resources → Licensing → Enter License Key** while online. Contact support if the service reports a refund, dispute or ended entitlement. |
+| Licensing service unavailable | Use **Resources → Licensing → Check Status**. When the connection is back, use **Retry Validation**. The [offline grace policy](studiofree_customer_guide.md#licensing-and-offline-use) applies to previously validated entitlements. |
+| Team seat limit reached | Contact seller support and identify the purchase without sharing the key. Support can verify the purchase and help recover a seat for a replaced workstation. |
+| Video or review is unavailable | Confirm the movie still exists and the `.blend` has its matching `_vta` folder. Use **MoCap Setup → Scenes → Load Scene** to load the intended scene. |
 | Analysis fails or is slow | Check the selected footage range, available disk space, NVIDIA driver/GPU compatibility and the error shown in StudioFree. Large clips and several people can take longer. Avoid running another analysis over an active job. |
 | A Character follows the wrong person | Review the crossing frames, apply explicit Candidate assignments or suppression, then **Update Tracking** for the selected Character. Tracking is derived and may remain unchanged until updated. |
 | Generated motion has an unwanted transition | Inspect native Blender keys, remove unsuitable intermediate keys, adjust interpolation and preserve useful anchors. Regenerate a limited range only when needed. Occlusion can require manual edits. |
@@ -19,12 +23,13 @@ will be supplied with the commercial release.
 
 In **Resources → Logs and Support**, choose **Open Logs Folder**. A failed
 operation may also show **Go to Log** beside its details. For installation or
-repair failures, the maintenance log is under
-`%LOCALAPPDATA%\VTA\logs\maintenance.jsonl`. Other operation logs are in the
-project companion's analysis/reconstruction areas. Share only the relevant
-error excerpt or a sanitized log, after checking it for personal paths and
-other sensitive information. Do not routinely upload source videos, entire
-`_vta` directories, license keys or customer projects.
+repair failures, look for the newest `Setup Log *.txt` in `%TEMP%` and for
+`%LOCALAPPDATA%\VTA\logs\maintenance.jsonl` if maintenance started. Other
+operation logs are in the project companion's analysis and reconstruction
+areas. Share only the relevant error excerpt or a sanitized log, after
+checking it for personal paths and other sensitive information. Do not
+routinely upload source videos, entire `_vta` directories, license keys or
+customer projects.
 
 ## Issue-report template
 

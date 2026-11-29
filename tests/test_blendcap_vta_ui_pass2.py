@@ -103,13 +103,18 @@ class UiPass2Tests(unittest.TestCase):
 
     def test_workspace_sections_and_advanced_order(self):
         ui=self.module('vta_review_ui');layout=Layout()
-        with mock.patch.object(ui,'refresh',return_value=True),mock.patch.object(ui,'_view',None),mock.patch.object(ui,'cached_scene_source',return_value=None),mock.patch.object(ui,'draw_scene_workflow'),mock.patch.object(self.module('vta_workspace'),'blank_animation_guidance',return_value=[]),mock.patch.object(self.module('panels'),'draw_blendcap_ui'):
-            ui.VIEW3D_PT_blendcap_vta_review.draw(NS(layout=layout),NS(scene=NS(blendcap_props=NS())))
+        with mock.patch.object(ui,'refresh',return_value=True),mock.patch.object(ui,'_view',None),mock.patch.object(ui,'cached_scene_source',return_value=None),mock.patch.object(self.module('vta_workspace'),'blank_animation_guidance',return_value=[]):
+            ui.VIEW3D_PT_blendcap_vta_review.draw(NS(layout=layout),bpy.context)
         panels=[v for k,v in layout.events if k=='panel']
         self.assertEqual(panels,['vta_workspace_scenes','vta_workspace_camera','vta_workspace_camera_advanced','vta_setup_display'])
         self.assertEqual(layout.events.count(('operator','blendcap.open_vta_workspace')),1)
         self.assertNotIn(('operator','blendcap.vta_camera_depth'),layout.events)
-        self.assertIn(('label','Video Source'),layout.events)
+        start=layout.events.index(('panel','vta_workspace_scenes'))
+        self.assertEqual(layout.events[start+1],('label','Scenes'))
+        self.assertEqual(layout.events[start+2:start+4],[
+            ('operator','blendcap.vta_new_scene'),('operator','blendcap.vta_load_scene')])
+        self.assertEqual(layout.events.count(('label','Video Source')),1)
+        self.assertLess(start+3,layout.events.index(('label','Video Source')))
         self.assertNotIn(('label','Details'),layout.events)
     def test_marks_use_current_destination_without_changing_mark_data(self):
         marks=self.module('vta_marks');ui=self.module('vta_review_ui');overlay=self.module('vta_overlay')

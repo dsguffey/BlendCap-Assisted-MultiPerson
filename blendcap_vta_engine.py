@@ -16,11 +16,11 @@ from uuid import uuid4
 try:
     from . import vta_protocol as wire
     from .vta_protocol.review_reply import OPS as REVIEW_OPS
-    from .blendcap_vta_runtime import load_runtime
+    from .blendcap_vta_runtime import INTERNAL_TEST, engine_local_appdata, installed_profile, load_runtime, managed_data_root
 except ImportError:
     import vta_protocol as wire
     from vta_protocol.review_reply import OPS as REVIEW_OPS
-    from blendcap_vta_runtime import load_runtime
+    from blendcap_vta_runtime import INTERNAL_TEST, engine_local_appdata, installed_profile, load_runtime, managed_data_root
 
 LOG=logging.getLogger(__name__)
 
@@ -35,6 +35,13 @@ class EngineEndpoint:
     launcher: Path
     review_python: Path | None = None
     compiled: bool = False
+    local_appdata: Path | None = None
+
+    def environment(self):
+        env = os.environ.copy()
+        if self.local_appdata is not None:
+            env['LOCALAPPDATA'] = str(self.local_appdata)
+        return env
 
 
 def resolve_engine(configured_root='', *, python=None):
@@ -50,7 +57,10 @@ def resolve_engine(configured_root='', *, python=None):
             if runtime['execution_mode']=='compiled':
                 executable=(runtime['engine_root']/'vta_engine.exe').resolve()
                 if not executable.is_file():raise EngineError('ENGINE_UNAVAILABLE','Compiled MoCap engine is unavailable.')
-                return EngineEndpoint(executable,executable,compiled=True)
+                local_appdata = None
+                if installed_profile() == INTERNAL_TEST:
+                    local_appdata = engine_local_appdata(managed_data_root(INTERNAL_TEST), INTERNAL_TEST)
+                return EngineEndpoint(executable,executable,compiled=True,local_appdata=local_appdata)
             python=runtime['control_python'];review_python=runtime.get('review_python')
         else:
             roots=(wire.path_form(str(configured_root)),) if configured_root else (load_runtime()['engine_root'],)
@@ -89,6 +99,7 @@ class EngineClient:
             process=subprocess.Popen(command,
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                 cwd=str(endpoint.launcher.parent),
+                env=endpoint.environment(),
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),shell=False)
         except OSError as exc:raise EngineError('ENGINE_UNAVAILABLE','Engine process could not start.') from exc
         self.last_pid=process.pid

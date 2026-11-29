@@ -612,8 +612,8 @@ class BLENDCAP_OT_vta_exit_mode(bpy.types.Operator):
 
 
 def draw_scene_workflow(layout, context):
-    for command in ('load_scene', 'new_scene'):
-        layout.operator('blendcap.vta_' + command)
+    layout.operator('blendcap.vta_new_scene', text='New Scene')
+    layout.operator('blendcap.vta_load_scene', text='Load Scene')
     from .vta_scene_session import warning
     message = warning(context)
     if message:
@@ -650,15 +650,24 @@ class BLENDCAP_OT_vta_new_scene(bpy.types.Operator):
 class BLENDCAP_OT_vta_choose_clip(bpy.types.Operator):
     bl_idname = 'blendcap.vta_choose_clip'
     bl_label = 'Choose Clip'
-    bl_description = 'Configure a blank MoCap Scene; clear the current source before choosing another'
+    bl_description = 'Browse for a video source.'
     filepath: bpy.props.StringProperty(subtype='FILE_PATH')
     filter_glob: bpy.props.StringProperty(default='*.mp4;*.mov;*.mkv;*.avi;*.webm', options={'HIDDEN'})
 
     @classmethod
     def poll(cls, context):
         from .vta_scene_session import main_scene, source_bound, owned
-        return (not _analysis_locked() and loaded_context_matches(context)
-                and owned(main_scene(context)) and not source_bound(main_scene(context)))
+        scene = main_scene(context)
+        if not owned(scene) or not loaded_context_matches(context):
+            cls.poll_message_set('Create or load a scene before adding a video clip.')
+            return False
+        if source_bound(scene):
+            cls.poll_message_set('Clear the current video source before choosing another.')
+            return False
+        if _analysis_locked():
+            cls.poll_message_set('Wait for MoCap analysis or generation to finish.')
+            return False
+        return True
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
@@ -701,20 +710,23 @@ class BLENDCAP_OT_vta_clear_source(bpy.types.Operator):
 
 
 def draw_vta_source(layout, context):
-    from .vta_scene_session import main_scene, source_bound
+    from .vta_scene_session import main_scene, owned, source_bound
     scene = main_scene(context)
+    layout.label(text='Video Source', icon='FILE_MOVIE')
     row = layout.row(align=True)
-    if source_bound(scene):
+    row.operator_context = 'INVOKE_DEFAULT'
+    if owned(scene) and source_bound(scene):
         owned_strips = [s for s in scene.sequence_editor.strips if
                         s.get('vta_source_strip_version') == 1 and
                         s.get('vta_project_id') == scene.get('vta_project_id') and
                         s.get('vta_source_id') == scene.get('vta_source_id')] if scene.sequence_editor else []
         strip = owned_strips[0] if len(owned_strips) == 1 else _active_video_strip(scene.sequence_editor)
         path = _vse_source_path(strip)
-        row.label(text=path.name if path else 'Bound MoCap source', icon='FILE_MOVIE')
+        row.label(text=path.name if path else 'Bound MoCap source', translate=False)
         row.operator('blendcap.vta_clear_source', text='', icon='X')
     else:
-        row.operator('blendcap.vta_choose_clip', text='Choose Clip...', icon='FILE_MOVIE')
+        row.operator('blendcap.vta_choose_clip', text='No clip selected')
+    row.operator('blendcap.vta_choose_clip', text='Browse', icon='FILE_FOLDER')
 
 
 class BLENDCAP_OT_vta_match_source_fps(bpy.types.Operator):
@@ -3050,9 +3062,6 @@ class VIEW3D_PT_blendcap_vta_review(bpy.types.Panel):
         layout = self.layout
         layout.operator('blendcap.open_vta_workspace', text='Create MoCap Workspace',
                         icon='WORKSPACE')
-        layout.label(text='Video Source', icon='FILE_MOVIE')
-        from .panels import draw_blendcap_ui
-        draw_blendcap_ui(self, context)
         from . import vta_busy
         vta_busy.draw(layout)
         from .vta_project_save import draw_error
@@ -3060,8 +3069,10 @@ class VIEW3D_PT_blendcap_vta_review(bpy.types.Panel):
         from .vta_review_undo import draw_pending
         draw_pending(layout)
         from .vta_ui_sections import section
-        scenes = section(layout, 'workspace_scenes', 'MoCap Scenes')
-        if scenes is not None: draw_scene_workflow(scenes, context)
+        scenes = section(layout, 'workspace_scenes', 'Scenes')
+        if scenes is not None:
+            draw_scene_workflow(scenes, context)
+            draw_vta_source(scenes, context)
         camera = section(layout, 'workspace_camera', 'Camera and Playback')
         if camera is not None:
             camera.operator('blendcap.vta_snap_source_camera', icon='CAMERA_DATA')

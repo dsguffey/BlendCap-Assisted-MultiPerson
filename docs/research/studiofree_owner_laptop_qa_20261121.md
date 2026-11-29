@@ -1,5 +1,7 @@
 # StudioFree MoCap owner-laptop internal installation QA
 
+> Superseded for owner testing by the [double-click QA installer](studiofree_owner_laptop_qa_20261124.md). The instructions below describe the previous package.
+
 This is an **internal test package**, not a commercial release. It reuses the
 previously verified 35,750-file E payload. Only the Blender adapter's engine
 working-directory fix, the maintenance helper's path-hardening changes, their

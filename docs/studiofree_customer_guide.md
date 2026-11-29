@@ -7,9 +7,11 @@ the official seller channel when it becomes available.
 
 ## Before you install
 
-- Windows x64 and a separately installed **Blender 5.2.x** are the current
-  supported configuration. Other Blender versions and operating systems have
-  not been validated for this release.
+- Windows x64 with **Blender 5.2.x or 5.3.x** is officially supported.
+  **Blender 5.0.x and 5.1.x** have experimental compatibility. Setup shows a
+  warning for these versions and lets you continue. Basic setup, registration,
+  runtime discovery, and blank scene creation passed with 5.0.1 and 5.1.2.
+  Blender 4.5 LTS and versions outside the listed ranges are unsupported.
 - The current AI inference path requires a compatible NVIDIA GPU and driver.
   The exact minimum GPU and driver are **pending clean-machine release QA**;
   the development machine's GPU is not a minimum specification.
@@ -30,13 +32,16 @@ prerequisites; no additional Python or model download is intended.
 1. Download the **complete ZIP** from the official seller channel and extract
    it fully. Keep the installer EXE beside its `payload` directory. Do not run
    it from inside the ZIP or move the EXE away from the payload.
-2. Check that Windows identifies the expected StudioFree publisher on the
-   installer signature. If the publisher is missing, unexpected, or the
-   signature is invalid, stop and obtain a fresh official package. Signing
-   does not guarantee that Windows SmartScreen will show no warning.
-3. Close Blender, run the installer, and select your existing Blender 5.2.x
-   executable if prompted. The installer verifies the package before running
-   its included application code.
+2. Right-click the installer EXE and open **Properties → Digital Signatures**.
+   Select the signature and click **Details**. Windows should report a valid
+   signature and show the publisher named on the official download page. The
+   current Public Trust certificate identifies **David Guffey**. Obtain a
+   fresh official package if the signature is missing or invalid, or the
+   publisher differs. Windows SmartScreen may still show a warning.
+3. Close Blender and double-click the installer. Choose a detected Blender
+   installation if prompted, or click **Browse** and select its `blender.exe`
+   for a portable copy. Setup reports copying, authentication and maintenance
+   progress. It authenticates the package before running its application code.
 4. Launch Blender and open the **StudioFree MoCap** workspace/sidebar. Under
    **Resources → Licensing**, choose **Enter License Key** and enter the key
    from your purchase. A popup reports the result. **Check Status** displays
@@ -49,9 +54,9 @@ verification or substitute files from another build. See
 
 ## First project: footage to animation
 
-1. In **MoCap Setup**, choose **Create MoCap Workspace**. Use **Video Source**
-   to choose a movie clip. Use **New MoCap Scene** or **Load MoCap Scene** when
-   working with saved MoCap Scenes. A Blender `.blend` file and its adjacent
+1. In **MoCap Setup**, choose **Create MoCap Workspace**. Open **Scenes** and
+   use **New Scene** or **Load Scene**. Save the `.blend` file, then choose a
+   clip with **Video Source → Browse**. A Blender `.blend` file and its adjacent
    `_vta` project companion belong together; keep both when moving a project.
 2. In **Analyze**, choose **Whole Source** or **Frame Range** and analyze the
    footage. Analysis produces detected **Candidates**: observations of people
@@ -127,16 +132,16 @@ licensing service to check it again. If activation fails, verify the key,
 network connection and purchase status, then retry. Do not include the key in
 support messages or screenshots.
 
-After successful activation, temporary network failure does not immediately
-disable an existing entitlement. The current policy attempts revalidation
-after seven days and permits up to 30 days from the last successful check
-while the service is temporarily unreachable. A confirmed refund, revocation,
-chargeback, unresolved dispute or ended entitlement can stop protected work
-immediately. Reinstallation, update and repair preserve the protected local
-entitlement; a different Windows user or a lost entitlement may require
-activation again. Multi-seat use follows the purchased quantity; contact the
-seller's support channel for seat recovery. Final customer terms and support
-channel are pending owner approval.
+After successful activation, protected operations check for revalidation when
+seven days have elapsed. If the service is temporarily unreachable, use can
+continue for up to 30 days from the last successful check. A confirmed refund,
+revocation, chargeback, unresolved dispute or ended entitlement can stop
+protected work immediately. Reinstallation, compatible updates and repair
+preserve the protected local entitlement for the same Windows user. A
+different user or a lost entitlement may require activation again. A personal
+license is for one person. Team activation limits follow the purchased seat
+count. Contact the seller's support channel if a team seat needs recovery.
+Final customer terms and support channel are pending owner approval.
 
 ## Update, repair, rollback and uninstall
 
@@ -153,9 +158,10 @@ can be restored through the maintenance rollback operation after verification;
 there is no documented in-Blender rollback button. If a customer needs
 rollback, contact support for the correct package and procedure.
 
-Uninstall through Windows Installed Apps. The installer removes StudioFree-owned
-application files and attempts to remove the Blender extension if Blender is
-still available. It **preserves** your `.blend` files, adjacent `_vta`
+Uninstall through Windows Installed Apps and confirm when prompted. The
+uninstaller shows verification and removal progress and reports the result.
+It removes StudioFree-owned application files and attempts to remove the Blender
+extension if Blender is still available. It **preserves** your `.blend` files, adjacent `_vta`
 companions, exports, protected entitlement, logs and other user-owned content.
 Keep backups of important projects before any major upgrade or uninstall.
 
@@ -165,12 +171,11 @@ This release targets editable skeletal motion from single-camera footage.
 Identity ambiguity and difficult occlusions can require human decisions and
 manual animation cleanup. Facial motion capture, moving-camera automatic depth
 recovery, arbitrary third-party rig retargeting, non-NVIDIA inference and
-non-Windows/Blender 5.2 configurations are outside the currently validated
-1.0 scope.
+non-Windows configurations are outside the 1.0 validation scope. Use one of the
+officially supported Blender versions for production projects.
 
-**Resources → Credits** provides concise acknowledgments. The distribution's
-`Third-Party-Notices/` and `Corresponding-Source/` bundle carries the applicable
-full notices and source material for the exact package. Credits do not replace
-those notices. The public Blender integration derives from BlendCap; its
-attribution and license remain in the accompanying source/notice materials.
-Third-party projects are not represented as endorsing StudioFree.
+**Resources → Credits** provides concise acknowledgments. The extracted ZIP
+has the full notices in `payload/legal/Third-Party-Notices/` and the matching
+source materials in `payload/legal/Corresponding-Source/`. The public Blender
+integration derives from BlendCap. Its attribution and license are included
+with those materials.

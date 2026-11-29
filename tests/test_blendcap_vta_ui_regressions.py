@@ -193,7 +193,48 @@ class DispatchTests(unittest.TestCase):
             self.env['_draw_header'](NS(layout=layout),ctx);layout.menu.assert_called_once()
             layout.reset_mock();self.env['draw_scene_workflow'](layout,ctx)
         self.assertEqual([c.args[0] for c in layout.operator.call_args_list],
-                         ['blendcap.vta_load_scene','blendcap.vta_new_scene'])
+                         ['blendcap.vta_new_scene','blendcap.vta_load_scene'])
+
+    def test_video_source_controls_use_native_polling_and_existing_picker(self):
+        class Operator:
+            poll_message_set = mock.Mock()
+
+        package = ModuleType('_video_source_regression')
+        package.__path__ = []
+        session = NS(main_scene=lambda context: context.scene,
+                     owned=lambda scene: scene is not None and scene.owned,
+                     source_bound=lambda scene: scene.bound)
+        env = dict(__package__=package.__name__,
+                   bpy=NS(types=NS(Operator=Operator), props=NS(StringProperty=mock.Mock())),
+                   loaded_context_matches=lambda context: context.loaded,
+                   _analysis_locked=lambda: False)
+        callbacks('blendcap/vta_review_ui.py', ('BLENDCAP_OT_vta_choose_clip', 'draw_vta_source'), env)
+        choose = env['BLENDCAP_OT_vta_choose_clip']
+        layout = mock.Mock()
+        context = NS(scene=None, loaded=False, window_manager=NS(fileselect_add=mock.Mock()))
+        with mock.patch.dict(sys.modules, {package.__name__: package,
+                             f'{package.__name__}.vta_scene_session': session}):
+            env['draw_vta_source'](layout, context)
+            self.assertFalse(choose.poll(context))
+            choose.poll_message_set.assert_called_once_with('Create or load a scene before adding a video clip.')
+            self.assertEqual([c.kwargs['text'] for c in layout.row.return_value.operator.call_args_list],
+                             ['No clip selected', 'Browse'])
+            self.assertEqual(layout.row.return_value.operator_context, 'INVOKE_DEFAULT')
+
+            context.scene = NS(owned=True, bound=False)
+            self.assertFalse(choose.poll(context))
+            context.loaded = True
+            choose.poll_message_set.reset_mock()
+            self.assertTrue(choose.poll(context))
+            choose.poll_message_set.assert_not_called()
+            self.assertEqual(choose.bl_description, 'Browse for a video source.')
+            operator = choose()
+            self.assertEqual(operator.invoke(context, None), {'RUNNING_MODAL'})
+            context.window_manager.fileselect_add.assert_called_once_with(operator)
+
+            context.scene.bound = True
+            self.assertFalse(choose.poll(context))
+            choose.poll_message_set.assert_called_once_with('Clear the current video source before choosing another.')
 
     def test_full_canvas_covers_native_bottom_even_when_view_is_unavailable(self):
         callbacks('blendcap/vta_workspace.py',('_draw_window',),self.env)

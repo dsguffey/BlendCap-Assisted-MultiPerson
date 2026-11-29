@@ -26,7 +26,10 @@ BUILD_FILES = (
     "tools/probe_offline_components.py",
     "tools/studiofree_compliance.py", "tools/studiofree_maintenance.py",
     "tools/studiofree_release.py", "tools/distribution_source_lock.json",
+    "tools/studiofree_artifact_signing.ps1", "tools/verify_studiofree_publisher.ps1",
+    "docs/studiofree_openblas_relink.md",
 )
+OPENBLAS_SOURCE_DIR = "Corresponding-Source/analysis-openblas/"
 EXCLUDED_NATIVE = (
     "analysis/Lib/site-packages/torch/lib/nvperf_host.dll",
     "analysis/Lib/site-packages/torch/lib/nvrtc64_130_0.alt.dll",
@@ -115,7 +118,7 @@ def _license_candidates(payload: Path) -> set[str]:
 
 def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path],
           opencv_archives: dict[str, Path], openh264_source: Path, output: Path,
-          *, internal_probe: bool = False) -> dict:
+          *, openblas_source: Path, internal_probe: bool = False) -> dict:
     """Add a complete legal tree to a new output path inside an unsealed stage."""
     payload, extension_source = payload.resolve(strict=True), extension_source.resolve(strict=True)
     output = output.resolve()
@@ -123,7 +126,7 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
         raise ValueError("Compliance output must be a new payload subdirectory")
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
     draft = json.loads((DRAFT / "manifest.json").read_text(encoding="utf-8"))
-    if lock.get("schema") != "studiofree-corresponding-source-lock" or len(draft["files"]) != 182:
+    if lock.get("schema") != "studiofree-corresponding-source-lock" or len(draft["files"]) != 192:
         raise ValueError("Compliance lock or notice baseline incomplete")
     for key, name in (("portable_ai_lock_sha256", "portable_ai_lock.json"),
                       ("portable_assets_lock_sha256", "portable_assets_lock.json")):
@@ -142,6 +145,13 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
                                             lock["openh264_2_5_commit"])
     if hashlib.sha256(fixed_headers).hexdigest() != lock["openh264_2_5_headers_sha256"]:
         raise ValueError("Corrected OpenH264 header archive differs from lock")
+    openblas = lock["analysis_openblas"]
+    checked(payload / safe(openblas["dll_path"]), payload, openblas["dll_sha256"])
+    openblas_source = openblas_source.resolve(strict=True)
+    openblas_archives = {
+        name: checked(openblas_source / safe(name), openblas_source, row["sha256"])
+        for name, row in openblas["archives"].items()
+    }
     records = []
 
     def put(name: str, data: bytes, origin: str) -> None:
@@ -181,6 +191,14 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
         "                    additional/CUDA-13.0-EULA.html\n"
         "  cuDNN 9.7.1 / 9.19.0: additional/cuDNN-9.7.1-EULA.html and\n"
         "                        additional/cuDNN-9.19.0-EULA.html\n"
+        "  Intel OpenMP: additional/Intel-OpenMP-2025.1.1.9-* (body) and\n"
+        "                additional/Intel-OpenMP-2025.3.2.833-* (analysis).\n"
+        "  Compiled engine: additional/Nuitka-4.3.5-* and\n"
+        "                   additional/Engine-NumPy-2.3.4-Windows-LICENSE.txt.\n"
+        "  CPython native dependencies: additional/OpenSSL-3.0.16-LICENSE.txt\n"
+        "                   and additional/XZ-5.2.5-COPYING.txt, plus the\n"
+        "                   bundled CPython notices.\n"
+        "  Torch zlib: additional/zlib-LICENSE.html.\n"
         "  OpenCV/FFmpeg: payload/{body,analysis}/Lib/site-packages/cv2/\n"
         "                 LICENSE-3RD-PARTY.txt; matching source is adjacent.\n"
         "Other wheel and CPython texts are indexed individually in manifest.json.\n"
@@ -244,6 +262,12 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
             "The DLL remains a separately replaceable OpenCV FFmpeg plugin.\n"
         ).encode(), "StudioFree explanatory build/source note")
 
+    for name, path in openblas_archives.items():
+        put(OPENBLAS_SOURCE_DIR + name, path.read_bytes(), openblas["archives"][name]["url"])
+    put(OPENBLAS_SOURCE_DIR + "REBUILD.md",
+        checked(ROOT / "docs/studiofree_openblas_relink.md", ROOT).read_bytes(),
+        "StudioFree OpenBLAS rebuild and replacement instructions")
+
     put("Corresponding-Source/README.txt", (
         "StudioFree corresponding source for the public GPL integration and bundled\n"
         "OpenCV FFmpeg plugins is included in this same offline download. The public\n"
@@ -251,7 +275,9 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
         "and install material. Proprietary private-engine source is not included.\n"
         "See each OpenCV FFmpeg directory for the matching binary hash and build\n"
         "sources. Replacing the FFmpeg DLL at its app-local cv2 location preserves\n"
-        "the LGPL dynamic-link replacement route. The complete notices are adjacent.\n"
+        "the LGPL dynamic-link replacement route. See analysis-openblas/ for the\n"
+        "analysis NumPy wheel's OpenBLAS and libquadmath source and rebuild materials.\n"
+        "The complete notices are adjacent.\n"
     ).encode(), "StudioFree corresponding-source delivery note")
     manifest = dict(schema="studiofree-compliance-bundle", version=1,
                     public_commit=_commit(ROOT),
@@ -283,6 +309,9 @@ def verify(payload: Path, output: Path | None = None, *, internal_probe: bool = 
     expected_names.add("Third-Party-Notices/README.txt")
     expected_names.update({"Corresponding-Source/public-integration.zip",
                            "Corresponding-Source/README.txt"})
+    openblas = lock["analysis_openblas"]
+    expected_names.add(OPENBLAS_SOURCE_DIR + "REBUILD.md")
+    expected_names.update(OPENBLAS_SOURCE_DIR + name for name in openblas["archives"])
     for role, item in lock["opencv_ffmpeg"].items():
         prefix = f"Corresponding-Source/opencv-ffmpeg-{role}/"
         expected_names.update(prefix + name.removeprefix("sources/")
@@ -306,6 +335,11 @@ def verify(payload: Path, output: Path | None = None, *, internal_probe: bool = 
         raise ValueError("Undeclared compliance file")
     if not internal_probe and any((payload / safe(name)).exists() for name in EXCLUDED_NATIVE):
         raise ValueError("Excluded NVIDIA binary present")
+    for name, expected_hash in lock["native_notice_payloads"].items():
+        checked(payload / safe(name), payload, expected_hash)
+    engine_info = checked(payload / "engine/build-info.json", payload)
+    if json.loads(engine_info.read_text(encoding="utf-8")).get("nuitka") != lock["engine_notice_nuitka_version"]:
+        raise ValueError("Compiled engine Nuitka version differs from its notice baseline")
     with zipfile.ZipFile(payload / "blendcap.zip") as extension:
         for row in baseline["files"]:
             name = row["path"]
@@ -333,6 +367,11 @@ def verify(payload: Path, output: Path | None = None, *, internal_probe: bool = 
             if role == "body" and "openh264-api-headers" in name:
                 expected_hash = lock["openh264_2_5_headers_sha256"]
             checked(prefix / safe(name.removeprefix("sources/")), output, expected_hash)
+    checked(payload / safe(openblas["dll_path"]), payload, openblas["dll_sha256"])
+    for name, row in openblas["archives"].items():
+        checked(output / safe(OPENBLAS_SOURCE_DIR + name), output, row["sha256"])
+    checked(output / safe(OPENBLAS_SOURCE_DIR + "REBUILD.md"), output,
+            digest(ROOT / "docs/studiofree_openblas_relink.md"))
     if not _license_candidates(payload) <= {row["path"] for row in baseline["files"]}:
         raise ValueError("Payload notice inventory drift")
     return manifest

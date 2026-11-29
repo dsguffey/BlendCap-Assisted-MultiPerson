@@ -22,33 +22,45 @@ except ImportError:
     from studiofree_maintenance import verify_payload
 
 
-def verify_publisher(installer: Path, thumbprint: str) -> None:
-    if not re.fullmatch(r"[0-9a-fA-F]{40}", thumbprint):
+def verify_publisher(installer: Path, thumbprint: str = "", *, publisher_subject: str = "",
+                     profile_eku: str = "", require_commercial_installer: bool = False) -> None:
+    if publisher_subject or profile_eku:
+        if thumbprint or not publisher_subject.strip() or not profile_eku:
+            raise ValueError("Artifact Signing requires the expected publisher subject and profile EKU")
+    elif not re.fullmatch(r"[0-9a-fA-F]{40}", thumbprint):
         raise ValueError("A customer distribution requires an expected publisher certificate thumbprint")
     powershell = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-    script = ("$s=Get-AuthenticodeSignature -LiteralPath $env:STUDIOFREE_VERIFY_TARGET; "
-              "if ($s.Status -ne 'Valid' -or -not $s.SignerCertificate -or "
-              "$s.SignerCertificate.Thumbprint -ne $env:STUDIOFREE_EXPECTED_PUBLISHER -or "
-              "$s.SignerCertificate.Subject -eq $s.SignerCertificate.Issuer) { exit 3 }")
+    verifier = Path(__file__).with_name("verify_studiofree_publisher.ps1").resolve(strict=True)
+    script = ("& $env:STUDIOFREE_PUBLISHER_VERIFIER -Target $env:STUDIOFREE_VERIFY_TARGET "
+              "-ExpectedThumbprint $env:STUDIOFREE_EXPECTED_PUBLISHER "
+              "-ExpectedSubject $env:STUDIOFREE_EXPECTED_SUBJECT -ExpectedProfileEku $env:STUDIOFREE_EXPECTED_PROFILE_EKU")
+    if require_commercial_installer:
+        script += " -RequireCommercialInstaller"
     # An inherited PowerShell 7 module path can break Windows PowerShell's
     # Security-module autoload. Let the child construct its own system path.
     environment = {key: value for key, value in os.environ.items()
                    if key.upper() != "PSMODULEPATH"}
-    environment.update({"STUDIOFREE_VERIFY_TARGET": str(installer),
-                        "STUDIOFREE_EXPECTED_PUBLISHER": thumbprint.upper()})
-    result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
+    environment.update({"STUDIOFREE_PUBLISHER_VERIFIER": str(verifier),
+                        "STUDIOFREE_VERIFY_TARGET": str(installer),
+                        "STUDIOFREE_EXPECTED_PUBLISHER": thumbprint.upper(),
+                        "STUDIOFREE_EXPECTED_SUBJECT": publisher_subject,
+                        "STUDIOFREE_EXPECTED_PROFILE_EKU": profile_eku})
+    result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
                             env=environment, capture_output=True, timeout=30, check=False)
     if result.returncode:
-        raise ValueError("Installer signature is missing, untrusted, or from a different publisher")
+        raise ValueError("Installer signature is missing, untrusted, improperly timestamped, or from a different publisher")
 
 
 def package(installer: Path, payload: Path, output: Path, *, test_fixture: bool = False,
-            internal_validation: bool = False, expected_publisher_thumbprint: str = "") -> dict:
+            internal_validation: bool = False, expected_publisher_thumbprint: str = "",
+            artifact_signing_config: Path | None = None) -> dict:
     installer = installer.resolve(strict=True)
     payload = payload.resolve(strict=True)
     manifest = verify_stage(payload)
     if test_fixture and internal_validation:
         raise ValueError("Fixture and internal-validation modes cannot be combined")
+    if artifact_signing_config and (test_fixture or internal_validation or expected_publisher_thumbprint):
+        raise ValueError("Artifact Signing configuration is exclusive to the Public Trust production gate")
     if internal_validation and (not manifest.get("internal_test") or
                                 not manifest.get("compliance_required")):
         raise ValueError("Internal distribution requires a marked, compliance-checked payload")
@@ -62,7 +74,12 @@ def package(installer: Path, payload: Path, output: Path, *, test_fixture: bool 
     if not installer.is_file() or installer.suffix.lower() != ".exe":
         raise ValueError("An Inno installer EXE is required")
     if not test_fixture and not internal_validation:
-        verify_publisher(installer, expected_publisher_thumbprint)
+        if artifact_signing_config:
+            settings = json.loads(artifact_signing_config.read_text(encoding="utf-8-sig"))
+            verify_publisher(installer, publisher_subject=settings["publisher_subject"],
+                             profile_eku=settings["profile_eku"], require_commercial_installer=True)
+        else:
+            verify_publisher(installer, expected_publisher_thumbprint, require_commercial_installer=True)
     if output.exists():
         raise FileExistsError("Distribution output already exists")
     if output.is_relative_to(payload) or output.is_relative_to(installer.parent):
@@ -106,12 +123,15 @@ def main() -> None:
     parser.add_argument("--internal-validation", action="store_true",
                         help="Package only a marked full internal-test stage")
     parser.add_argument("--expected-publisher-thumbprint", default="",
-                        help="Required SHA-1 certificate thumbprint for a customer distribution")
+                        help="Expected SHA-1 signer thumbprint for the legacy Authenticode signing path")
+    parser.add_argument("--artifact-signing-config", type=Path,
+                        help="Local configuration carrying the exact Public Trust publisher and profile EKU")
     args = parser.parse_args()
     receipt = package(args.installer, args.payload, args.output,
                       test_fixture=args.test_fixture,
                       internal_validation=args.internal_validation,
-                      expected_publisher_thumbprint=args.expected_publisher_thumbprint)
+                      expected_publisher_thumbprint=args.expected_publisher_thumbprint,
+                      artifact_signing_config=args.artifact_signing_config)
     print(f"Offline distribution: {args.output} ({receipt['payload_files']} payload files)")
 
 

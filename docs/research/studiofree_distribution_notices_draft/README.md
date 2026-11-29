@@ -10,7 +10,9 @@ Fast-SAM-3D-Body MIT terms that the stage omitted.
 
 Four additional complete, version-specific NVIDIA CUDA/cuDNN agreement HTML
 pages were copied from official NVIDIA documentation on 2026-11-15 and pinned
-in the manifest. The `tools/studiofree_compliance.py` builder validates all 182
+in the manifest. The same manifest now pins supplemental Intel OpenMP,
+Nuitka, engine NumPy, OpenSSL, XZ and zlib texts. The
+`tools/studiofree_compliance.py` builder validates all 192
 texts against the candidate payload and includes exact copies in the offline
 legal sidecar. It rejects any new or changed license/notice file until this
 reviewed baseline is updated.

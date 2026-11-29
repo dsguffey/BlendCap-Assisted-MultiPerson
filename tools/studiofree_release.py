@@ -44,9 +44,10 @@ def require_committed_source(repo: Path) -> None:
         if subprocess.run(args, cwd=repo, check=False).returncode:
             raise ValueError(f"Commit tracked source changes before a complete release build: {repo}")
     status = run("git", "ls-files", "--others", "--exclude-standard", cwd=repo).splitlines()
+    from tools.studiofree_compliance import BUILD_FILES
+
     relevant = ((extension_member(name) or name.startswith("installer/") or
-                 name in {"build_release.ps1", "tools/studiofree_release.py",
-                          "tools/studiofree_maintenance.py"}) for name in status) if repo == ROOT else (
+                 name in BUILD_FILES) for name in status) if repo == ROOT else (
         (name.startswith(("vta_core/", "vta_protocol/")) or "/" not in name)
         and Path(name).suffix.lower() in {".py", ".json", ".toml"} for name in status)
     if any(relevant):
@@ -121,10 +122,24 @@ def blender_environment(temp: Path) -> dict:
     return env
 
 
+def configure_extension_profile(source: Path, *, internal_validation: bool) -> None:
+    from blendcap_vta_runtime import INTERNAL_TEST, INTERNAL_TEST_NAME, PRODUCTION, PROFILE_FILE, profile_marker
+
+    profile = INTERNAL_TEST if internal_validation else PRODUCTION
+    (source / PROFILE_FILE).write_bytes(profile_marker(profile))
+    if internal_validation:
+        manifest = source / "blender_manifest.toml"
+        original = manifest.read_text(encoding="utf-8")
+        label = 'name = "StudioFree MoCap"'
+        if original.count(label) != 1:
+            raise ValueError("Unexpected StudioFree extension display name")
+        manifest.write_text(original.replace(label, f'name = "{INTERNAL_TEST_NAME}"'), encoding="utf-8")
+
+
 def build_extension(blender: Path, source: Path, output: Path, temp: Path) -> None:
     manifest = tomllib.loads((source / "blender_manifest.toml").read_text(encoding="utf-8"))
     from vta_protocol.runtime import PRODUCT_VERSION
-    if manifest["version"] != PRODUCT_VERSION or manifest["id"] != "blendcap" or manifest["blender_version_min"] != "5.2.0":
+    if manifest["version"] != PRODUCT_VERSION or manifest["id"] != "blendcap" or manifest["blender_version_min"] != "5.0.0":
         raise ValueError("Extension metadata differs from the supported product release")
     env = blender_environment(temp)
     run(str(blender), "--command", "extension", "validate", str(source), env=env)
@@ -132,6 +147,8 @@ def build_extension(blender: Path, source: Path, output: Path, temp: Path) -> No
         "--output-filepath", str(output), env=env)
     run(str(blender), "--command", "extension", "validate", str(output), env=env)
     with zipfile.ZipFile(output) as archive:
+        from blendcap_vta_runtime import PROFILE_FILE
+
         names = archive.namelist()
         for name in names:
             safe_relative(name.rstrip("/"))
@@ -139,6 +156,8 @@ def build_extension(blender: Path, source: Path, output: Path, temp: Path) -> No
                 raise ValueError(f"Forbidden extension member: {name}")
         if "__init__.py" not in names or "blender_manifest.toml" not in names:
             raise ValueError("Extension archive is incomplete")
+        if archive.read(PROFILE_FILE) != (source / PROFILE_FILE).read_bytes():
+            raise ValueError("Extension archive install profile differs from staged source")
 
 
 def copy_engine(dist: Path, target: Path) -> dict:
@@ -170,14 +189,16 @@ def copy_engine(dist: Path, target: Path) -> dict:
 
 def copy_maintenance(target: Path) -> None:
     target.mkdir(parents=True)
-    script = ROOT / "tools" / "studiofree_maintenance.py"
-    if "tools/studiofree_maintenance.py" not in git_tracked(ROOT):
-        raise ValueError("Maintenance implementation must be committed before staging")
-    regular_file(script, ROOT)
-    shutil.copyfile(script, target / script.name)
+    tracked = git_tracked(ROOT)
+    for name in ("tools/studiofree_maintenance.py", "blendcap_vta_runtime.py"):
+        if name not in tracked:
+            raise ValueError("Maintenance implementation must be committed before staging")
+        script = ROOT / name
+        regular_file(script, ROOT)
+        shutil.copyfile(script, target / script.name)
     protocol = target / "vta_protocol"
     protocol.mkdir()
-    for name in git_tracked(ROOT):
+    for name in tracked:
         if not name.startswith("vta_protocol/") or not name.endswith(".py"):
             continue
         source = ROOT / safe_relative(name)
@@ -296,8 +317,8 @@ def stage(args: argparse.Namespace) -> Path:
         raise ValueError("Internal validation requires only internal-test component inventories")
     if full_payload and not all((args.ffmpeg4_source, args.ffmpeg5_source,
                                  args.opencv4_archive, args.opencv5_archive,
-                                 args.openh264_source)):
-        raise ValueError("Full release stage requires both FFmpeg/OpenCV source sets and OpenH264 source")
+                                 args.openh264_source, args.openblas_source)):
+        raise ValueError("Full release stage requires both FFmpeg/OpenCV source sets, OpenH264 and OpenBLAS source")
     private = args.private.resolve(strict=True)
     dist = args.dist.resolve(strict=True)
     blender = args.blender.resolve(strict=True)
@@ -323,6 +344,7 @@ def stage(args: argparse.Namespace) -> Path:
         source.mkdir(parents=True)
         stage_root.mkdir()
         copy_extension_source(source)
+        configure_extension_profile(source, internal_validation=internal_validation)
         build_extension(blender, source, stage_root / "blendcap.zip", destination / "blender-profile")
         release = copy_engine(dist, stage_root / "engine")
         copy_maintenance(stage_root / "maintenance")
@@ -346,7 +368,8 @@ def stage(args: argparse.Namespace) -> Path:
             build_compliance(stage_root, source,
                              {"analysis": args.ffmpeg4_source, "body": args.ffmpeg5_source},
                              {"analysis": args.opencv4_archive, "body": args.opencv5_archive},
-                             args.openh264_source, stage_root / "legal")
+                             args.openh264_source, stage_root / "legal",
+                             openblas_source=args.openblas_source)
         data = package_manifest(stage_root, release, public_commit, private_commit,
                                 internal_test=bool(args.internal_components),
                                 compliance_required=full_payload)
@@ -384,6 +407,7 @@ def main() -> None:
     parser.add_argument("--opencv4-archive", type=Path, help="Full OpenCV source at the 4.11 FFmpeg submodule commit")
     parser.add_argument("--opencv5-archive", type=Path, help="Full OpenCV source at the 5.0 FFmpeg submodule commit")
     parser.add_argument("--openh264-source", type=Path, help="Pinned OpenH264 v2.5.0 checkout")
+    parser.add_argument("--openblas-source", type=Path, help="Directory containing the pinned analysis OpenBLAS source archives")
     parser.add_argument("--verify", type=Path, help="Verify an existing payload directory instead of building")
     args = parser.parse_args()
     if args.components and args.internal_components:
