@@ -2,8 +2,9 @@
 
 Updated **2026-11-29**. The owner accepted the libquadmath relink verification
 and accepted the uninstaller usability and legal-bundle changes subject to
-final owner QA. All five exact component groups have conditional owner
-authorization. Customer distribution awaits satisfaction of the remaining
+final owner QA. The November 27 inventory received conditional owner
+authorization. The reduced analysis and body inventories need fresh approval.
+Customer distribution awaits satisfaction of the remaining
 licensing conditions, production licensing, a verified signed candidate,
 final owner QA, and completion and
 owner approval of the demonstration video.
@@ -14,12 +15,12 @@ owner approval of the demonstration video.
   contains 35,751 manifest-listed files. The ZIP inventory, manifest and setup
   receipt agree. All 205 legal entries matched their recorded hashes. The
   399 extension entries match their packaged public corresponding source.
-  Both OpenCV FFmpeg source sets match the pinned binary/source identities,
-  including build material and the corrected OpenH264 headers. Preserve the
-  source/relink route and all license, attribution and warranty notices in
-  the final package. [Source lock](../tools/distribution_source_lock.json)
+  Its FFmpeg legal bundle covered the original upstream DLLs. The reduced
+  DLLs now have their own source lock, build and replacement materials.
+  Preserve the source/relink route and all license, attribution and warranty
+  notices in the final package. [Source lock](../tools/distribution_source_lock.json)
   [Distribution remediation](research/studiofree_distribution_remediation_20261115.md)
-- The current payload contains 450 EXE, DLL and PYD files. Against the prior
+- The November 27 payload contains 450 EXE, DLL and PYD files. Against the prior
   455-file audit, only the engine executable hash changed among retained
   paths. The five removed NVIDIA files remain absent, including `nvperf_host`,
   both alternate NVRTC files and both cuSOLVER Mg files. Existing focused GPU
@@ -54,7 +55,7 @@ pinned sources, rebuild instructions, and LGPL permissions in the final release.
 | **Engine and remaining native dependency notices** | Preserve the exact CPython and numerical wheel notices, pinned OpenBLAS and libquadmath sources and verified replacement instructions, and the Intel license and notices from the byte-identical vendor NuGet redistributables. Verify the complete bundle and applicable GCC/LGPL terms for the candidate. [Artifact-specific native mapping](studiofree_redistribution_closeout.md#native-notice-mapping) |
 | **Nuitka 4.3.5 embedded runtime** | The updated legal builder pins the exact compiler/runtime notices and Runtime Library Exception. Verify the eligible compiled output and notices on the production candidate. [Pinned release](https://pypi.org/project/Nuitka/4.3.5/) · [Pinned runtime exception](https://github.com/Nuitka/Nuitka/blob/4.3.5/LICENSE-RUNTIME.txt) |
 | **Customer terms, territories and source delivery** | Owner approves the terms and supported markets. Preserve GPL rights for the public integration and LGPL rights and accessible matching source for both FFmpeg DLLs. Scope proprietary terms to the proprietary component and apply third-party conditions to their components. Resolve any material codec/patent question in the chosen markets with qualified advice. Keep exact license texts and component attribution. [FFmpeg compliance guidance](https://ffmpeg.org/legal.html) |
-| **Commercial inventory approval** | All five exact inventories are conditionally authorized. The production gate remains open until mandatory conditions are met and the commercial spec records `redistribution: approved` for each. Independently verify the signed candidate and legal bundle. [Five-group disposition](studiofree_redistribution_closeout.md#commercial-approval-checklist) |
+| **Commercial inventory approval** | Three unchanged groups retain their conditional authorization and the revised analysis and body groups require review. Production packaging is blocked until mandatory conditions are met and the commercial spec records `redistribution: approved` for each. Independently verify the signed candidate and legal bundle. [Five-group disposition](studiofree_redistribution_closeout.md#commercial-approval-checklist) |
 
 Inno requests that commercial users purchase a license and describes purchase
 as optional in its FAQ. The compiler is a build tool. Buying a license is an
@@ -64,6 +65,49 @@ The owner accepted the residual NVIDIA filename uncertainty on the documented
 basis. The earlier GPL architecture review remains the basis for the
 public/private split. Customer terms, territories, Gumroad configuration and
 support settings are being coordinated separately and remain pending here.
+
+## Codec licensing closeout
+
+The production-intended preparation pins the two video-only OpenCV FFmpeg
+plugins and rejects the unrestricted wheel DLLs. Both alternative decoding
+investigations are complete and deferred. The [roadmap](current_status.md#video-decoding-feasibility)
+records the VFR frame-index findings.
+
+The reduced builds omit all audio decoders and encoders and the VVC,
+VC-1, MPEG-2, ProRes, VP9 and AV1 video decoders. The runtime builder omits
+Pillow's optional AVIF native extension to keep its AV1 implementation out
+of both runtimes. Local container parsing and audio-track metadata remain.
+The registered video decoders are H.263, H.264, HEVC, MJPEG, MJPEGB,
+MPEG-4 Part 2, raw video and VP8. The demuxers retain local MP4/MOV,
+Matroska/WebM and AVI handling, plus the enabled elementary video inputs.
+Removing the AAC implementation removes
+the principal identified basis for the AAC software charge. Patent questions
+for H.264 and HEVC remain, including software classification, zero-royalty
+tiers or credits, overlapping portfolios, and territory. Check applicable
+claims for the other retained decoders and container functionality.
+[Via AVC](https://www.via-la.com/licensing-programs/avc-h-264/)
+· [Access Advance HEVC](https://accessadvance.com/topic-what-do-we-license/)
+
+The analysis and body inventories need fresh owner authorization before
+commercial packaging. Keep the corresponding-source archives, exact
+[build and replacement instructions](../tools/reduced_ffmpeg/REBUILD.md),
+and LGPL terms with the final package. Verify rotated phone footage and
+Main10 repeatability on the owner laptop.
+
+Focused checks on the two Windows runtimes confirmed FFmpeg loading,
+decoding of both owner H.264 clips and supported footage with audio tracks,
+an actionable unsupported-video error, and the absence of FFmpeg video
+encoding and Pillow AVIF. The 597-frame H.264 clip took 1.27 s with the
+upstream analysis DLL and 1.26 s with the reduced DLL. Body took 1.06 s and
+1.07 s, respectively, in three-run median sequential timings. The legal-only
+probe verified 222 entries using a ZIP fixture of the current extension source
+and unchanged engine inputs. Verify the final built extension and exact legal
+materials on the production candidate.
+
+A targeted signature scan of the 448 native files in the revised inventories
+and reference engine found no other copies of the scanned external codecs.
+This check complements the exact file inventory and FFmpeg decoder registry
+review. Repeat it if any native dependency changes.
 
 ## Production Gumroad handoff
 
@@ -115,7 +159,9 @@ bounded messages. The license key entry is transient in Blender.
    licensing UI and a fresh real-clip workflow in Blender 5.3. Confirm the
    updated install and uninstall UX on a disposable project or test profile.
    [Previous owner QA handoff](research/studiofree_owner_laptop_qa_final_20261127.md)
-3. Build one production candidate from matching non-development versions,
+3. Verify the implemented [forward-compatible Blender policy](current_status.md#approved-blender-compatibility-policy)
+   on the final installer and runtime, and confirm the narrowed video inventory.
+4. Build one production candidate from matching non-development versions,
    clean public and private commits and approved inputs. Verify the final ZIP's
    hash, exact manifest and inventory, production identity, licensing and
    commercial gates, and absence of proprietary engine source. Verify the
@@ -124,10 +170,10 @@ bounded messages. The license key entry is transient in Blender.
    Verify both Azure signatures, expected publisher and profile, trust chain,
    and timestamps. The Azure route takes two signing operations per fresh build.
    [Signing runbook](studiofree_artifact_signing.md)
-4. Verify production license delivery and activation, offline behavior, and
+5. Verify production license delivery and activation, offline behavior, and
    final interactive customer-package QA on the signed candidate. Obtain owner
    acceptance of that candidate.
-5. **Complete the StudioFree MoCap demonstration video and obtain explicit
+6. **Complete the StudioFree MoCap demonstration video and obtain explicit
    owner approval of the final cut before commercial publication.** Publication
    remains a separate owner decision.
 

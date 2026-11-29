@@ -28,7 +28,7 @@ def run(folder,bundle):
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from vta_protocol.process import watch_parent
     if os.environ.get('VTA_PROVIDER_PARENT'):watch_parent(int(os.environ.pop('VTA_PROVIDER_PARENT')))
-    from vta_protocol import fields,require
+    from vta_protocol import VIDEO_OPEN_ERROR, fields, require
     from vta_protocol.jobs import finite_tree
     from vta_protocol.runtime import user_data_root
     # Adapter logic must come from this component, before the explicit model
@@ -49,9 +49,9 @@ def run(folder,bundle):
     estimator=None;number=0;source=None;video=None;idle_deadline=time.monotonic()+1200
     requests=root/'requests';responses=root/'responses';requests.mkdir(exist_ok=True);responses.mkdir(exist_ok=True)
     def decode(frame):
-        capture=cv2.VideoCapture(str(video))
+        capture=cv2.VideoCapture(str(video), cv2.CAP_FFMPEG)
         try:
-            if not capture.isOpened():raise ValueError('Source video could not be opened.')
+            if not capture.isOpened():raise ValueError(VIDEO_OPEN_ERROR)
             # Exact sequential decoding, retaining existing source-frame policy.
             for n in range(frame+1):
                 ok,image=capture.read()

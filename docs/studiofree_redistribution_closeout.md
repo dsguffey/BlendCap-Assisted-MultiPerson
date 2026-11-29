@@ -39,7 +39,8 @@ The 12,440-byte `analysis_source/src/sam_3d_pose_estimation/stream_detector.py` 
 | `engine/vta_engine.exe` compiled with Nuitka **4.3.5** | The QA build record and the completed standalone build report identify the ordinary compiler and MinGW route. The shipped engine contains compiled independent modules and does not carry the compiler package. The tagged Runtime Library Exception v1.0 grants redistribution of qualifying combined target output under terms of choice. Record the exact AGPLv3/exception and applicable runtime notices with the final engine materials. Preserve independent licenses for copied DLLs. Confirm the same compiler provenance and file-level coverage for the production build. [Pinned runtime exception](https://raw.githubusercontent.com/Nuitka/Nuitka/4.3.5/LICENSE-RUNTIME.txt) · [Exact compiler release](https://pypi.org/project/Nuitka/4.3.5/) |
 | Four OpenBLAS-family DLLs | `analysis/Lib/site-packages/numpy.libs` maps to NumPy **1.26.4** (OpenBLAS `0.3.23-293-gc2f4bdbb`, GCC `10.3.0` with the R-project toolchain, confirmed in the DLL). Body NumPy `numpy.libs` maps to **2.4.3**, body SciPy `scipy.libs` to **1.17.1**, and `engine/numpy.libs` to engine NumPy **2.3.4** per the build report. The SciPy release's Windows recipe pins `scipy-openblas32==0.3.30.0.8`. Preserve exact BSD/OpenBLAS/LAPACK and GCC runtime notices from each wheel. Index the engine's NumPy 2.3.4 notice from its build tooling. The 1.26.4 wheel notice expressly maps statically linked LGPL `libquadmath` to the Windows DLL pattern, and the DLL contains `quadmath_snprintf` and other quadmath symbols. The three newer binaries have no such strings, and NumPy 2.4.3 documents Windows exclusion. [SciPy build dependency](https://raw.githubusercontent.com/scipy/scipy/v1.17.1/requirements/openblas.txt) · [NumPy 2.4.3 wheel license notes](https://raw.githubusercontent.com/numpy/numpy/v2.4.3/pyproject.toml) |
 | Torch, torchvision and wheel-local native libraries | `body` Torch **2.7.1+cu128** / torchvision **0.22.1+cu128**, `analysis` Torch **2.11.0+cu130** / torchvision **0.26.0+cu130**. PyTorch and its compiled helpers map to the exact wheel LICENSE/NOTICE. This includes body FBGEMM and its AsmJit dependency notices. `uv.dll` maps to libuv MIT and its bundled attributions, and `zlibwapi.dll` to the zlib license. Preserve the libuv wheel attributions and add an explicit zlib entry for both copies. Intel and NVIDIA DLLs have their own terms. [PyTorch source licenses](https://github.com/pytorch/pytorch/blob/v2.7.1/LICENSE) · [libuv license](https://github.com/libuv/libuv/blob/v1.x/LICENSE) · [zlib license](https://zlib.net/zlib_license.html) |
-| OpenCV `cv2.pyd` and its FFmpeg DLL in each AI runtime | Keep the wheel's OpenCV/wrapper notices and the existing matched LGPL source, configs and relink route. The prior exact-source checks cover both DLLs, including the corrected OpenH264 header archive. [Existing matched source evidence](research/studiofree_distribution_remediation_20261115.md) |
+| OpenCV cv2.pyd and reduced FFmpeg DLLs | Keep wheel notices, exact FFmpeg and OpenCV source, local build scripts and the replacement route. No audio codecs or VVC are linked. The container parsers still recognize audio tracks. Retained H.264 and HEVC need a scoped patent determination. [Rebuild and replacement](../tools/reduced_ffmpeg/REBUILD.md) |
+| Pillow 12.2.0 and 12.3.0 | The upstream wheels enable AVIF through an optional native module linked with AV1 code. Both modules are excluded from release preparation and removed from the wheel RECORDs. The original wheel notices are preserved. Both OpenCV bindings report AVIF disabled. |
 
 ## Outstanding mandatory requirements
 
@@ -131,15 +132,25 @@ identities exclude machine-local roots and the disposition field.
 | Pinned group | Exact file-set SHA-256, count and bytes | Satisfied basis and open mandatory conditions | Owner disposition |
 | --- | --- | --- | --- |
 | `control` | `555d9941def2e786a1f2462185750b73fddc2b69c16b9ce671b428372683bc19` · 841 · 37,248,766 | Pinned CPython and native notices, tested runtime and exact Microsoft REDIST matches. Final protective terms and notice verification remain. | Conditionally approved |
-| `body` | `b9f965ba4e9397a652568c172d0930cea7790775427d8717c2538bf78860aa33` · 18,393 · 8,921,071,573 | Torch and Intel basis, exact model provenance, Microsoft matches and FFmpeg source. Final terms must preserve CUDA/cuDNN and model conditions, notices and source rights. The owner accepts the nvJitLink naming uncertainty. Apply applicable codec requirements for the selected markets. | Conditionally approved |
-| `analysis` | `c80d2ee1ab3832e1bc683c85808517cf233a273119cc8e84e5347635b593fa55` · 16,155 · 2,897,098,624 | Torch, Intel and Microsoft bases, matched FFmpeg source and verified OpenBLAS/libquadmath relink. Final terms and bundle must preserve vendor conditions and LGPL rights and materials. The same nvJitLink uncertainty is accepted. Apply applicable codec requirements for the selected markets. | Conditionally approved |
+| `body` | `b9f965ba4e9397a652568c172d0930cea7790775427d8717c2538bf78860aa33` · 18,393 · 8,921,071,573 | Torch and Intel basis, exact model provenance, Microsoft matches and FFmpeg source. Final terms must preserve CUDA/cuDNN and model conditions, notices and source rights. The owner accepts the nvJitLink naming uncertainty. Apply applicable codec requirements for the selected markets. | Superseded for production preparation. Reduced inventory approval pending |
+| `analysis` | `c80d2ee1ab3832e1bc683c85808517cf233a273119cc8e84e5347635b593fa55` · 16,155 · 2,897,098,624 | Torch, Intel and Microsoft bases, matched FFmpeg source and verified OpenBLAS/libquadmath relink. Final terms and bundle must preserve vendor conditions and LGPL rights and materials. The same nvJitLink uncertainty is accepted. Apply applicable codec requirements for the selected markets. | Superseded for production preparation. Reduced inventory approval pending |
 | `analysis_source` | `999cfdef97d6d2eb530fd9722d7b15c14926b20d7aa7159be51cd28311aa8b46` · 97 · 3,487,454 | Kinesia CC0 provenance, local adaptation approval, pinned Meta source and separate SAM terms. Preserve the applicable texts, attribution and downstream conditions. | Conditionally approved, including readable adapter |
 | `models` | `2b4af161021a4945d501a611d8c1fc4c65f8c0778751ce3f2ee2c42400aea8d4` · 1 · 3,450,062,241 | Exact SAM 3 weight, acquisition evidence and attestation. Verify same-agreement distribution, required notices, use restrictions and lawful territories. | Conditionally approved |
 
+The two production-intended replacements below were compared with the November
+27 file sets. In each role, the FFmpeg DLL and OpenCV RECORD changed and the
+optional Pillow AVIF module and its RECORD entry were removed. The other three
+group inventories match the previously reviewed file sets.
+
+| Revised group | Exact file-set SHA-256 | Files | Bytes | Owner disposition |
+| --- | --- | ---: | ---: | --- |
+| `analysis` | `76f8f3d67cc957e8a10a41a748e615fde936f05f2a7f5af2cef2c146c0fc101a` | 16,154 | 2,873,990,255 | Pending |
+| `body` | `4fbee29d8cc28c1f93ff2f385e83cfb4fa2cfa9a88d07e3e8d21c7a1eb4d9a56` | 18,392 | 8,897,745,338 | Pending |
+
 The separate compiled engine uses the same Microsoft route and its exact
-Nuitka and NumPy notices. The owner's conditional authorization is recorded
-for all five groups. The production inventory gate remains open while final
-customer terms, territories and any applicable codec obligations are pending.
+Nuitka and NumPy notices. The production inventory gate remains blocked while
+owner approval, final customer terms, territories and applicable codec
+obligations are pending.
 Once those obligations are satisfied, use an exact-hash commercial inventory
 with `redistribution: approved` for each group. The internal manifest stays
 `internal-test-only`. Verify the actual signed candidate separately, including

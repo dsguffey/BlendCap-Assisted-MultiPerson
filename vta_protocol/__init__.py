@@ -11,6 +11,13 @@ from pathlib import Path
 
 PROTOCOL = 'vta-engine'
 VERSION = 8
+VIDEO_OPEN_FAILED = 3
+VIDEO_OPEN_ERROR = (
+    "StudioFree could not open this video with its FFmpeg decoder. "
+    "Check that the file is readable. For unsupported footage, convert a copy "
+    "to H.264 video in MP4 at a constant frame rate, then import it as a new source."
+)
+
 OPERATIONS = ('license-status','license-activate','license-revalidate','review-batch','source-stage','source-publish','camera-prepare','source-coverage','character-state','character-rename',
               'project-state','mutation-status','review-assign','review-reassign','review-hard-state','review-observation','character-create','review-management','candidate-suppress','tracking-plan','tracking-update','repair-edit','review-restore-last','generation-prepare','analysis-prepare','job-cleanup','job-start','job-status','job-cancel','job-decision','job-result','job-application','analysis-register','generation-accept','generation-validate','retarget-bindings','retarget-export')
 MAX_BYTES = 16384

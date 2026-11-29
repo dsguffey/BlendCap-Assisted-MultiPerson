@@ -1,4 +1,5 @@
 """Small fail-closed checks for the customer compliance sidecar."""
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -24,6 +25,17 @@ class ComplianceTests(unittest.TestCase):
                 pass
             with self.assertRaisesRegex(ValueError, "Empty corresponding-source"):
                 compliance._source_archive(archive)
+
+    def test_codec_inventory_requires_both_reduced_pins_and_rejects_extras(self):
+        pins = json.loads(compliance.LOCK.read_text(encoding="utf-8"))["opencv_ffmpeg"]
+        files = [{"path": row["dll_path"], "sha256": row["dll_sha256"]} for row in pins.values()]
+        compliance.verify_codec_inventory(files)
+        restricted = {**files[0], "sha256": pins["analysis"]["upstream_dll_sha256"]}
+        extra = {"path": "engine/libavcodec-61.dll", "sha256": files[0]["sha256"]}
+        avif = {"path": "body/Lib/site-packages/PIL/_avif.cp312-win_amd64.pyd", "sha256": files[0]["sha256"]}
+        for inventory in (files[1:], [restricted, files[1]], [*files, extra], [*files, avif]):
+            with self.assertRaisesRegex(ValueError, "pinned reduced-codec"):
+                compliance.verify_codec_inventory(inventory)
 
     def test_all_reviewed_native_exclusions_are_named(self):
         self.assertEqual(len(compliance.EXCLUDED_NATIVE), 5)

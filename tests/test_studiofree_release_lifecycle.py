@@ -179,23 +179,49 @@ class ReleaseLifecycleTests(unittest.TestCase):
                 self.lifecycle.apply(self.a)
             check.assert_not_called()
 
-    def test_blender_cli_accepts_official_and_experimental_series_only(self):
+    def test_blender_cli_checks_permitted_versions_for_capabilities(self):
         cli = maintenance.BlenderCLI(self.blender.exe)
-        for version in ("5.0.0", "5.0.1", "5.1.2", "5.2.0", "5.2.4", "5.3.0", "5.3.12"):
+        for version in ("5.0.0", "5.1.2", "5.2.4", "5.3.12", "5.4.0", "6.0.0"):
             with self.subTest(version=version), patch.object(maintenance.subprocess, "run") as run:
-                run.return_value = CompletedProcess([], 0, f"Blender {version}\n\tbuild date: fixture\n", "")
+                run.side_effect = (CompletedProcess([], 0, f"Blender {version}\n", ""),
+                                   CompletedProcess([], 0, "STUDIOFREE_BLENDER=\n", ""))
                 cli.check_version()
-                self.assertEqual(run.call_args.args[0], [str(cli.exe), "--version"])
-        for version in ("4.4.0", "4.5.17", "5.4.0", "6.0.0"):
-            with self.subTest(version=version), patch.object(maintenance.subprocess, "run") as run:
-                run.return_value = CompletedProcess([], 0, f"Blender {version}\n", "")
-                with self.assertRaisesRegex(ValueError, "outside this installer's official"):
+                self.assertEqual(run.call_args_list[0].args[0], [str(cli.exe), "--version"])
+                self.assertIn("--disable-autoexec", run.call_args_list[1].args[0])
+        with patch.object(maintenance.subprocess, "run", return_value=CompletedProcess([], 0, "Blender 4.5.17\n", "")) as run:
+            with self.assertRaisesRegex(ValueError, "unsupported"):
+                cli.check_version()
+            self.assertEqual(run.call_count, 1)
+        for code, output, message in ((0, "STUDIOFREE_BLENDER=SequenceEditor.strips\n", "lacks required APIs"),
+                                      (19, "", "could not verify"), (0, "", "could not verify")):
+            with self.subTest(code=code, output=output), patch.object(maintenance.subprocess, "run") as run:
+                run.side_effect = (CompletedProcess([], 0, "Blender 6.0.0\n", ""),
+                                   CompletedProcess([], code, output, ""))
+                with self.assertRaisesRegex(ValueError, message):
                     cli.check_version()
         for code, output in ((1, "Blender 5.3.0\n"), (0, "unexpected version output\n")):
             with self.subTest(code=code, output=output), patch.object(maintenance.subprocess, "run") as run:
                 run.return_value = CompletedProcess([], code, output, "")
                 with self.assertRaisesRegex(ValueError, "could not report a Blender version"):
                     cli.check_version()
+
+    def test_runtime_future_notice_and_missing_capabilities(self):
+        from types import SimpleNamespace
+        from blendcap_vta_compatibility import compatibility_notice, missing_blender_capabilities
+
+        future = SimpleNamespace(types=SimpleNamespace(
+            Window=SimpleNamespace(workspace=True, scene=True),
+            WorkSpace=SimpleNamespace(sequencer_scene=True),
+            Scene=SimpleNamespace(sequence_editor_create=True, frame_set=True),
+            SequenceEditor=SimpleNamespace(strips=True),
+            StripsTopLevel=SimpleNamespace(new_movie=True),
+            MovieStrip=SimpleNamespace(fps=True, elements=True, frame_final_duration=True),
+            StripElement=SimpleNamespace(orig_width=True, orig_height=True),
+        ))
+        self.assertIn("not been officially tested", compatibility_notice((6, 0, 0)))
+        self.assertEqual(missing_blender_capabilities(future), [])
+        del future.types.StripsTopLevel.new_movie
+        self.assertEqual(missing_blender_capabilities(future), ["StripsTopLevel.new_movie"])
 
     def test_blender_cli_install_uses_the_selected_versions_repository(self):
         cli = maintenance.BlenderCLI(self.blender.exe)

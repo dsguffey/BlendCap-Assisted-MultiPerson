@@ -190,7 +190,7 @@ def copy_engine(dist: Path, target: Path) -> dict:
 def copy_maintenance(target: Path) -> None:
     target.mkdir(parents=True)
     tracked = git_tracked(ROOT)
-    for name in ("tools/studiofree_maintenance.py", "blendcap_vta_runtime.py"):
+    for name in ("tools/studiofree_maintenance.py", "blendcap_vta_runtime.py", "blendcap_vta_compatibility.py"):
         if name not in tracked:
             raise ValueError("Maintenance implementation must be committed before staging")
         script = ROOT / name
@@ -278,6 +278,9 @@ def package_manifest(root: Path, release: dict, public_commit: str, private_comm
                     and not rel.startswith("engine/vta_protocol/"))):
             raise ValueError(f"Forbidden staged file: {rel}")
         files.append(dict(path=rel, bytes=path.stat().st_size, sha256=sha256(path), component=rel.split("/")[0]))
+    if compliance_required:
+        from tools.studiofree_compliance import verify_codec_inventory
+        verify_codec_inventory(files)
     return dict(schema="studiofree-package", version=1, internal_test=internal_test,
                 compliance_required=compliance_required,
                 product_version=release["product_version"],
@@ -303,7 +306,8 @@ def verify_stage(stage: Path) -> dict:
     if actual != {r["path"] for r in data["files"]}:
         raise ValueError("Undeclared package file")
     if data.get("compliance_required"):
-        from tools.studiofree_compliance import verify as verify_compliance
+        from tools.studiofree_compliance import verify as verify_compliance, verify_codec_inventory
+        verify_codec_inventory(data["files"])
         verify_compliance(stage)
     return data
 
@@ -317,8 +321,16 @@ def stage(args: argparse.Namespace) -> Path:
         raise ValueError("Internal validation requires only internal-test component inventories")
     if full_payload and not all((args.ffmpeg4_source, args.ffmpeg5_source,
                                  args.opencv4_archive, args.opencv5_archive,
-                                 args.openh264_source, args.openblas_source)):
-        raise ValueError("Full release stage requires both FFmpeg/OpenCV source sets, OpenH264 and OpenBLAS source")
+                                 args.openblas_source)):
+        raise ValueError("Full release stage requires both FFmpeg/OpenCV source sets and OpenBLAS source")
+    if full_payload:
+        spec_path = args.internal_components if internal_validation else args.components
+        if not spec_path:
+            raise ValueError("A full release requires pinned runtime/model component inventories")
+        from tools.studiofree_compliance import verify_codec_inventory
+        components = json.loads(spec_path.read_text(encoding="utf-8"))["components"]
+        verify_codec_inventory({**row, "path": role + "/" + row["path"]}
+                               for role, component in components.items() for row in component["files"])
     private = args.private.resolve(strict=True)
     dist = args.dist.resolve(strict=True)
     blender = args.blender.resolve(strict=True)
@@ -368,7 +380,7 @@ def stage(args: argparse.Namespace) -> Path:
             build_compliance(stage_root, source,
                              {"analysis": args.ffmpeg4_source, "body": args.ffmpeg5_source},
                              {"analysis": args.opencv4_archive, "body": args.opencv5_archive},
-                             args.openh264_source, stage_root / "legal",
+                             stage_root / "legal",
                              openblas_source=args.openblas_source)
         data = package_manifest(stage_root, release, public_commit, private_commit,
                                 internal_test=bool(args.internal_components),
@@ -406,7 +418,6 @@ def main() -> None:
     parser.add_argument("--ffmpeg5-source", type=Path, help="Pinned OpenCV 5.0 FFmpeg _src checkout")
     parser.add_argument("--opencv4-archive", type=Path, help="Full OpenCV source at the 4.11 FFmpeg submodule commit")
     parser.add_argument("--opencv5-archive", type=Path, help="Full OpenCV source at the 5.0 FFmpeg submodule commit")
-    parser.add_argument("--openh264-source", type=Path, help="Pinned OpenH264 v2.5.0 checkout")
     parser.add_argument("--openblas-source", type=Path, help="Directory containing the pinned analysis OpenBLAS source archives")
     parser.add_argument("--verify", type=Path, help="Verify an existing payload directory instead of building")
     args = parser.parse_args()

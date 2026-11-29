@@ -11,7 +11,8 @@ type = "add-on"
 
 website = "https://github.com/dsguffey/BlendCap-Assisted-MultiPerson"
 
-# Blender 5.0 and 5.1 are experimental. Official support starts at 5.2.
+# Blender 5.0 and 5.1 are experimental. 5.2 and 5.3 are officially tested.
+# Newer Blender releases are admitted by the shared capability check.
 blender_version_min = "5.0.0"
 
 # The BlendCap-derived public integration remains GPL-3.0-or-later.

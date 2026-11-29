@@ -7,11 +7,13 @@ the official seller channel when it becomes available.
 
 ## Before you install
 
-- Windows x64 with **Blender 5.2.x or 5.3.x** is officially supported.
+- Windows x64 with **Blender 5.2.x or 5.3.x** is officially supported. Newer releases are
+  allowed if required Blender features are available. Setup shows a notice
+  for versions outside official testing.
   **Blender 5.0.x and 5.1.x** have experimental compatibility. Setup shows a
   warning for these versions and lets you continue. Basic setup, registration,
   runtime discovery, and blank scene creation passed with 5.0.1 and 5.1.2.
-  Blender 4.5 LTS and versions outside the listed ranges are unsupported.
+  Blender 4.5 LTS and older versions are unsupported.
 - The current AI inference path requires a compatible NVIDIA GPU and driver.
   The exact minimum GPU and driver are **pending clean-machine release QA**;
   the development machine's GPU is not a minimum specification.
@@ -26,6 +28,20 @@ the official seller channel when it becomes available.
 StudioFree's complete offline package includes its Python runtimes, AI models
 and other application dependencies. Blender and the NVIDIA driver are separate
 prerequisites; no additional Python or model download is intended.
+
+## Video import
+
+Use **H.264 or HEVC in MP4 or MOV** for typical camera and phone clips.
+The shipped decoder was also tested with H.264 in MKV, Motion JPEG and
+MPEG-4 Part 2 in AVI, and VP8 in WebM. A filename extension alone does not
+identify the video codec. Videos with audio tracks can be imported when their
+video codec and container are supported. StudioFree processes the video frames.
+
+If a clip is unsupported, use a converter you already have to make an MP4
+copy with **H.264 video, constant frame rate, and the intended orientation**.
+Keep the original and import the converted copy as a new source. Variable
+frame rate can make exact seeks unreliable. ProRes, VP9, AV1, VVC and legacy
+MPEG-2 video are outside the supplied decoder's coverage.
 
 ## Install and first launch
 

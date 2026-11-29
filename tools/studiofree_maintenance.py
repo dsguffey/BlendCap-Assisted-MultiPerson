@@ -32,11 +32,11 @@ from blendcap_vta_runtime import (  # noqa: E402
     INTERNAL_TEST, PRODUCTION, PROFILE_FILE, RuntimeConfigurationError, engine_local_appdata,
     installed_profile, managed_data_root, profile_marker,
 )
+from blendcap_vta_compatibility import blender_support  # noqa: E402
+
 COMPONENTS = ("engine", "control", "body", "analysis", "analysis_source", "models")
 REUSE_MIN_BYTES = 64 * 1024 * 1024
 PACKAGE_MANIFEST_LIMIT = 32_000_000
-SUPPORTED_BLENDER_SERIES = {(5, 2), (5, 3)}
-EXPERIMENTAL_BLENDER_SERIES = {(5, 0), (5, 1)}
 ROUTE_OWNER = {"control_python": "control", "body_python": "body",
                "analysis_python": "analysis", "body_root": "body",
                "kinesia_root": "analysis_source", "sam3_checkpoint": "models"}
@@ -292,9 +292,26 @@ class BlenderCLI:
         match = re.search(r"(?m)^Blender ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ \t\r]|$)", result.stdout)
         if result.returncode or match is None:
             raise ValueError("The selected executable could not report a Blender version")
-        if (int(match[1]), int(match[2])) not in (SUPPORTED_BLENDER_SERIES | EXPERIMENTAL_BLENDER_SERIES):
-            raise ValueError(f"Blender {match[1]}.{match[2]}.{match[3]} is outside this installer's "
-                             "official 5.2.x and 5.3.x and experimental 5.0.x and 5.1.x ranges")
+        version = tuple(int(match[index]) for index in (1, 2, 3))
+        if blender_support(version) == "blocked":
+            raise ValueError(f"Blender {match[1]}.{match[2]}.{match[3]} is unsupported. Use Blender 5.0 or newer.")
+        expression = (
+            f"import sys; sys.path.insert(0, {str(SOURCE_ROOT)!r}); import bpy; "
+            "from blendcap_vta_compatibility import missing_blender_capabilities; "
+            "missing = missing_blender_capabilities(bpy); "
+            "print('STUDIOFREE_BLENDER=' + ', '.join(missing))"
+        )
+        probe = subprocess.run([str(self.exe), "--background", "--factory-startup",
+                                "--disable-autoexec", "--offline-mode", "--python-exit-code", "19",
+                                "--python-expr", expression], env=self.env, text=True,
+                               capture_output=True, timeout=45)
+        marker = "STUDIOFREE_BLENDER="
+        result = next((line[len(marker):] for line in probe.stdout.splitlines()
+                       if line.startswith(marker)), None)
+        if probe.returncode or result is None:
+            raise ValueError("Setup could not verify the selected Blender's required APIs")
+        if result:
+            raise ValueError(f"The selected Blender lacks required APIs: {result}")
 
     def repository(self) -> Path:
         output = self.command("repo-list")

@@ -39,6 +39,47 @@ Current compatibility: protocol **8**, package layout **1**, ProjectState **0.9*
 development build **1.0.0-dev.m5**. See [engine ownership](vta_engine_boundary.md)
 and [runtime/setup foundation](vta_runtime_installation.md).
 
+### Approved Blender compatibility policy
+
+- List the officially supported series (currently Blender 5.2.x and 5.3.x)
+  and the builds actually tested (5.2.0 and 5.3.0 in release-extension checks).
+  Label experimental and otherwise permitted versions separately.
+- Permit future Blender versions by default with a nonblocking compatibility
+  notice. Prefer testing for capabilities over maintaining a version whitelist
+  wherever practical.
+- Keep blocking known incompatible versions and installations missing essential
+  capabilities. Handle absent optional capabilities by disabling or degrading
+  the affected feature with a useful explanation.
+- Apply the same acceptance policy during installation and at runtime. For any
+  future frame provider, treat validated source-frame identity as essential and
+  keep acceleration and caching optional where a safe fallback exists.
+
+The owner approved this policy on 2026-11-29. Setup maintenance and extension
+registration now share the required Blender API checks. Setup detects newer
+versions and shows a nonblocking notice. Confirm the notices and scene workflow
+interactively on the final candidate, including a newer permitted version.
+
+### Video decoding feasibility
+
+- Windows Media Foundation feasibility is complete and deferred. Both pinned
+  OpenCV runtimes decoded owner CFR H.264 without FFmpeg, but tests found
+  changed frame sequences, ignored rotation, and padded HEVC output. The VFR
+  fixture contained 150 encoded frames. Media Foundation reported 151 and
+  returned 152.
+- Blender-based frame-provider feasibility is complete and deferred. Blender
+  5.2.0 and 5.3.0 supplied frames to analysis, body inference, and camera
+  cleanup with both OpenCV FFmpeg DLLs absent. On the VFR fixture Blender
+  produced 237 timeline frames for 150 encoded frames, including 88 adjacent
+  repeats. The tested transfer route required a Sequencer scratch image and
+  was about 16 times slower for sequential extraction on the 597-frame clip.
+- Release preparation now pins the reduced FFmpeg plugins. Both runtimes
+  retain H.264 and HEVC support and can read supported video in files with
+  audio tracks. The reduced plugins preserve the original VFR behavior:
+  all 150 encoded frames decoded sequentially and seven sampled seeks
+  returned different pixels. Frame mapping remains deferred. Verify Main10
+  repeatability and real rotated phone footage during final owner QA.
+  [Commercial codec assessment](studiofree_commercial_readiness.md#codec-licensing-closeout)
+
 ## Current interface and workflow
 
 An always-visible StudioFree MoCap banner identifies the sidebar. Its workflow
@@ -120,7 +161,7 @@ than automatically for each layout edit.
 | Portable AI runtime | Separate pinned CPython 3.12 control/body/analysis environments passed relocated import and representative GPU inference checks. | Clean-machine GPU/driver compatibility and final package verification. |
 | Offline installer and maintenance | The owner confirmed installation and maintenance-level uninstall. The shared installer now displays native uninstall confirmation before verification and keeps progress visible through cleanup. The QA ZIP includes early Blender discovery and staged setup progress. The laptop recorded 20 min 13 sec for maintenance. [Installer lifecycle](studiofree_installer_lifecycle.md) | Final interactive install and uninstall checks with the updated package, including visible feedback, setup timings, and owner-data preservation. |
 | Blender support and Scenes | 5.2.x and 5.3.x are officially supported. 5.0.x and 5.1.x are experimental with a setup notice. Headless release-extension tests covered installation, panel setup, runtime discovery, scene creation and keyframe save/reopen. 4.5 LTS is unsupported because it lacks the workspace Sequencer API. The revised Scenes controls are in the signed QA ZIP. Delete Scene is deferred because native deletion can break surviving scene references and existing recovery can prune companion records. [Owner QA handoff](research/studiofree_owner_laptop_qa_final_20261127.md) | Interactive StudioFree runtime, licensing UI, tooltip, source selection, and real-clip animation on the laptop. |
-| Distribution compliance | Exact Microsoft and Intel matches, the Community redistribution basis, Meta acquisition evidence and owner attestation, readable adapter approval and accepted nvJitLink filename uncertainty are recorded. The owner accepted the libquadmath relink and conditionally approved all five pinned groups. | Finalize customer terms and lawful sales territories, including applicable codec obligations. Keep the production inventory gate open until mandatory conditions are satisfied, then verify the signed package and its legal bundle. [Commercial readiness checklist](studiofree_commercial_readiness.md) |
+| Distribution compliance | Exact Microsoft and Intel matches, the Community redistribution basis, Meta acquisition evidence and owner attestation, readable adapter approval and accepted nvJitLink filename uncertainty are recorded. The owner accepted the libquadmath relink and conditionally approved the November 27 inventories. | Finalize customer terms and lawful sales territories, resolve remaining codec questions, and obtain approval for the changed analysis and body inventories. Packaging remains blocked until mandatory conditions are satisfied. Verify the signed package and legal bundle. [Commercial readiness checklist](studiofree_commercial_readiness.md) |
 | Security and signing | Azure Artifact Signing is integrated. The shared Inno setup and uninstaller passed Public Trust, publisher and timestamp checks, and the commercial gate rejects the signed internal QA setup. [Signing runbook](studiofree_artifact_signing.md) | Build and independently verify the actual production-signed candidate using the documented version, provenance and product gates. |
 | Documentation | [Maintainer architecture](maintainer_architecture.md), [customer guide](studiofree_customer_guide.md) and [support guide](studiofree_support.md) are drafted. | Owner review of customer wording, support channel, terms and final build-specific requirements. |
 | Demonstration video | Completion and owner approval are pending. | **Mandatory before release.** Complete the StudioFree MoCap demonstration video and obtain explicit owner approval of the final cut. |

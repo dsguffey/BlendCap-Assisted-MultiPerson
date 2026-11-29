@@ -10,8 +10,10 @@ import json
 from pathlib import Path
 
 if __package__:
+    from .studiofree_compliance import verify_codec_inventory
     from .studiofree_release import COMPONENTS, regular_file, safe_relative, sha256
 else:
+    from studiofree_compliance import verify_codec_inventory
     from studiofree_release import COMPONENTS, regular_file, safe_relative, sha256
 
 
@@ -47,6 +49,8 @@ def build(root: Path) -> dict:
                  "kinesia_root": "analysis_source", "sam3_checkpoint": "models"}[route]
         if not (root / owner / rel).exists():
             raise ValueError(f"Missing route target: {route}")
+    verify_codec_inventory({**row, "path": component + "/" + row["path"]}
+                           for component, info in result.items() for row in info["files"])
     return {"components": result, "routes": ROUTES}
 
 

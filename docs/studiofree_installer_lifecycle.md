@@ -62,11 +62,13 @@ The customer receives one ZIP containing the installer EXE and its `payload/`
 directory. The EXE copies from that extracted sidecar; it never downloads
 models or runtimes. This avoids Inno's large single-EXE limit.
 
-The official customer target is **Windows x64 and Blender 5.2.x or 5.3.x**.
-Blender 5.0.x and 5.1.x have experimental compatibility, so the extension has
-a minimum of 5.0.0. Setup rejects other series before payload copying. Blender
-is installed separately. The installer uses Blender's `extension install-file
--r user_default -e` and `extension remove` commands.
+The official customer target is Windows x64 with Blender 5.2.x or 5.3.x.
+Blender 5.0.x and 5.1.x remain experimental. Newer versions are permitted
+with an untested-version notice. Maintenance checks required Blender APIs
+with a background factory-startup probe before it prepares a release. The
+extension applies the same API checks when enabled. Blender 4.5 and older
+remain blocked. Blender is installed separately. Setup uses Blender's
+extension install-file -r user_default -e and extension remove commands.
 
 ## Ownership and retention
 

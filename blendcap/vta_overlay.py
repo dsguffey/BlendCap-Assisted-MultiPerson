@@ -225,7 +225,7 @@ def bind_vse_preview_scene(workspace, areas, owning_scene) -> int:
     not a property of ``SpaceSequenceEditor``.  Preview areas are redrawn so a
     just-created GUI area observes the new workspace binding immediately.
     """
-    if workspace is None or owning_scene is None:
+    if workspace is None or owning_scene is None or not hasattr(workspace, "sequencer_scene"):
         return 0
     changed = 0
     if getattr(workspace, "sequencer_scene", None) is not owning_scene:

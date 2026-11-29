@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import lzma
 from pathlib import Path
 import subprocess
 import tarfile
@@ -17,6 +16,11 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 DRAFT = ROOT / "docs/research/studiofree_distribution_notices_draft"
 LOCK = ROOT / "tools/distribution_source_lock.json"
+CODEC_RECIPE = (
+    "REBUILD.md", "build-ffmpeg.sh", "build-opencv.ps1", "build-plugin.ps1",
+    "FindSFProbeFFmpeg.cmake", "GCC-15.2-COPYING.RUNTIME", "GCC-15.2-COPYING3",
+    "Winpthreads-13.0-COPYING",
+)
 BUILD_FILES = (
     "build_release.ps1", "installer/studiofree_mocap.iss",
     "installer/verify_sidecar.ps1",
@@ -27,7 +31,9 @@ BUILD_FILES = (
     "tools/studiofree_compliance.py", "tools/studiofree_maintenance.py",
     "tools/studiofree_release.py", "tools/distribution_source_lock.json",
     "tools/studiofree_artifact_signing.ps1", "tools/verify_studiofree_publisher.ps1",
-    "docs/studiofree_openblas_relink.md",
+    "docs/studiofree_openblas_relink.md", "tools/build_component_inventory.py",
+    "blendcap_vta_compatibility.py",
+    *("tools/reduced_ffmpeg/" + name for name in CODEC_RECIPE),
 )
 OPENBLAS_SOURCE_DIR = "Corresponding-Source/analysis-openblas/"
 EXCLUDED_NATIVE = (
@@ -74,25 +80,23 @@ def _source_archive(archive: Path) -> None:
         raise ValueError(f"Empty corresponding-source archive: {archive}")
 
 
-def _fixed_openh264_headers(checkout: Path, expected_commit: str) -> bytes:
-    if _commit(checkout) != expected_commit:
-        raise ValueError("OpenH264 source commit mismatch")
-    result = subprocess.run(("git", "ls-files", "-z", "LICENSE", "codec/api/wels"),
-                            cwd=checkout, capture_output=True, check=True)
-    names = sorted(x.decode("utf-8") for x in result.stdout.split(b"\0") if x)
-    if "LICENSE" not in names or len(names) < 5:
-        raise ValueError("OpenH264 API headers or license missing")
-    tar_bytes = io.BytesIO()
-    with tarfile.open(fileobj=tar_bytes, mode="w") as archive:
-        for name in names:
-            path = checked(checkout / safe(name), checkout)
-            data = path.read_bytes()
-            info = tarfile.TarInfo(name)
-            info.size = len(data)
-            info.mode = 0o644
-            info.mtime = 0
-            archive.addfile(info, io.BytesIO(data))
-    return lzma.compress(tar_bytes.getvalue(), preset=6)
+def verify_codec_inventory(rows) -> None:
+    """Reject unrestricted FFmpeg and known extra codec modules in a complete payload."""
+    pins = json.loads(LOCK.read_text(encoding="utf-8"))["opencv_ffmpeg"]
+    expected = {row["dll_path"]: row["dll_sha256"] for row in pins.values()}
+    actual = {}
+    for row in rows:
+        path = row["path"]
+        leaf = Path(path).name.lower()
+        if Path(leaf).suffix not in {".dll", ".pyd", ".exe"}:
+            continue
+        library = leaf.removeprefix("lib")
+        if ("ffmpeg" in leaf or library.startswith(
+                ("_avif.", "avif", "avcodec", "avformat", "avutil", "avfilter", "swresample", "swscale",
+                 "openh264", "x264", "x265", "vvdec", "fdk-aac", "opus", "vpx", "aom", "dav1d"))):
+            actual[path] = row["sha256"]
+    if actual != expected:
+        raise ValueError("Payload must contain the two pinned reduced-codec FFmpeg DLLs and no extra codec modules")
 
 
 def _zip_add(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
@@ -117,7 +121,7 @@ def _license_candidates(payload: Path) -> set[str]:
 
 
 def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path],
-          opencv_archives: dict[str, Path], openh264_source: Path, output: Path,
+          opencv_archives: dict[str, Path], output: Path,
           *, openblas_source: Path, internal_probe: bool = False) -> dict:
     """Add a complete legal tree to a new output path inside an unsealed stage."""
     payload, extension_source = payload.resolve(strict=True), extension_source.resolve(strict=True)
@@ -141,10 +145,6 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
         raise ValueError("Payload license/notice inventory differs from reviewed baseline")
     if set(ffmpeg_sources) != {"analysis", "body"} or set(opencv_archives) != {"analysis", "body"}:
         raise ValueError("Both OpenCV FFmpeg checkouts and full OpenCV archives are required")
-    fixed_headers = _fixed_openh264_headers(openh264_source.resolve(strict=True),
-                                            lock["openh264_2_5_commit"])
-    if hashlib.sha256(fixed_headers).hexdigest() != lock["openh264_2_5_headers_sha256"]:
-        raise ValueError("Corrected OpenH264 header archive differs from lock")
     openblas = lock["analysis_openblas"]
     checked(payload / safe(openblas["dll_path"]), payload, openblas["dll_sha256"])
     openblas_source = openblas_source.resolve(strict=True)
@@ -201,6 +201,8 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
         "  Torch zlib: additional/zlib-LICENSE.html.\n"
         "  OpenCV/FFmpeg: payload/{body,analysis}/Lib/site-packages/cv2/\n"
         "                 LICENSE-3RD-PARTY.txt; matching source is adjacent.\n"
+        "  Pillow: exact upstream wheel notices are retained. The optional AVIF\n"
+        "          native module and its AV1 implementations are omitted.\n"
         "Other wheel and CPython texts are indexed individually in manifest.json.\n"
     ).encode(), "StudioFree notice index")
 
@@ -235,31 +237,17 @@ def build(payload: Path, extension_source: Path, ffmpeg_sources: dict[str, Path]
             f"https://codeload.github.com/opencv/opencv/tar.gz/{row['opencv_commit']}")
         for name, expected_hash in sorted(row["archives"].items()):
             archive_path = checked(checkout / safe(name), checkout, expected_hash)
-            if role == "body" and "openh264-api-headers" in name:
-                # OpenCV's n7.1 branch archived an empty, 32-byte file because
-                # its script still names the old codec/api/svc location.
-                data = fixed_headers
-                origin = f"OpenH264 {lock['openh264_2_5_commit']} corrected API archive"
-            else:
-                _source_archive(archive_path)
-                data = archive_path.read_bytes()
-                origin = f"opencv_3rdparty {row['source_commit']}:{name}"
-            put(prefix + name.removeprefix("sources/"), data, origin)
-        for name in ("license.txt", "readme.txt"):
-            put(prefix + name, checked(checkout / name, checkout).read_bytes(),
+            _source_archive(archive_path)
+            put(prefix + name.removeprefix("sources/"), archive_path.read_bytes(),
                 f"opencv_3rdparty {row['source_commit']}:{name}")
+        for name in CODEC_RECIPE:
+            recipe = checked(ROOT / "tools/reduced_ffmpeg" / name, ROOT)
+            put(prefix + name, recipe.read_bytes(), "StudioFree reduced-codec build material")
         put(prefix + "STUDIOFREE-SOURCE-README.txt", (
-            f"This is OpenCV's corresponding FFmpeg build material for {role}.\n"
-            f"opencv_3rdparty source commit: {row['source_commit']}\n"
+            f"StudioFree reduced OpenCV FFmpeg plugin for {role}.\n"
             f"Shipped DLL: {row['dll_path']}\nSHA-256: {row['dll_sha256']}\n"
             f"Full OpenCV source commit: {row['opencv_commit']}\n"
-            "The opencv_ffmpeg archive contains scripts/configuration; the build/ archives\n"
-            "contain the actual FFmpeg, libvpx, AOM and OpenH264 API source used.\n"
-            "The OpenH264 library is loaded separately at runtime, not bundled here.\n"
-            "For body, the upstream OpenH264 API archive was empty because its script\n"
-            "used the obsolete codec/api/svc path. The supplied corrected archive\n"
-            "contains codec/api/wels and LICENSE from the pinned v2.5.0 commit.\n"
-            "The DLL remains a separately replaceable OpenCV FFmpeg plugin.\n"
+            "This locally built plugin remains separately replaceable. See REBUILD.md.\n"
         ).encode(), "StudioFree explanatory build/source note")
 
     for name, path in openblas_archives.items():
@@ -317,7 +305,7 @@ def verify(payload: Path, output: Path | None = None, *, internal_probe: bool = 
         expected_names.update(prefix + name.removeprefix("sources/")
                               for name in item["archives"])
         expected_names.update(prefix + name for name in
-                              ("license.txt", "readme.txt", "STUDIOFREE-SOURCE-README.txt"))
+                              (*CODEC_RECIPE, "STUDIOFREE-SOURCE-README.txt"))
         expected_names.add(prefix + f"opencv-{item['opencv_commit']}.tar.gz")
     if len(records) != len(expected_names):
         raise ValueError("Compliance bundle file count mismatch")
@@ -363,9 +351,9 @@ def verify(payload: Path, output: Path | None = None, *, internal_probe: bool = 
         prefix = output / f"Corresponding-Source/opencv-ffmpeg-{role}"
         checked(prefix / f"opencv-{row['opencv_commit']}.tar.gz", output,
                 row["opencv_archive_sha256"])
+        for name in CODEC_RECIPE:
+            checked(prefix / name, output, digest(ROOT / "tools/reduced_ffmpeg" / name))
         for name, expected_hash in row["archives"].items():
-            if role == "body" and "openh264-api-headers" in name:
-                expected_hash = lock["openh264_2_5_headers_sha256"]
             checked(prefix / safe(name.removeprefix("sources/")), output, expected_hash)
     checked(payload / safe(openblas["dll_path"]), payload, openblas["dll_sha256"])
     for name, row in openblas["archives"].items():

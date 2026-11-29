@@ -129,6 +129,11 @@ begin
   Result := (Major = 5) and (Minor < 2);
 end;
 
+function PermittedBlender(Major: Word): Boolean;
+begin
+  Result := Major >= 5;
+end;
+
 procedure AddBlenderCandidate(const FileName: String);
 var
   Exe: String;
@@ -140,7 +145,7 @@ begin
   Exe := ExpandFileName(Exe);
   if not SameText(ExtractFileName(Exe), 'blender.exe') or (BlenderChoices.Items.IndexOf(Exe) >= 0) then Exit;
   if GetVersionComponents(Exe, Major, Minor, Revision, Build) and
-      (SupportedBlender(Major, Minor) or ExperimentalBlender(Major, Minor)) then
+      PermittedBlender(Major) then
     BlenderChoices.Items.Add(Exe);
 end;
 
@@ -198,7 +203,13 @@ begin
   BlenderChoices.ItemIndex := BlenderChoices.Items.IndexOf(BlenderPage.Values[0]);
   BlenderSupportNotice.Visible := SameText(ExtractFileName(BlenderPage.Values[0]), 'blender.exe') and
     GetVersionComponents(BlenderPage.Values[0], Major, Minor, Revision, Build) and
-    ExperimentalBlender(Major, Minor);
+    PermittedBlender(Major) and not SupportedBlender(Major, Minor);
+  if BlenderSupportNotice.Visible then begin
+    if ExperimentalBlender(Major, Minor) then
+      BlenderSupportNotice.Caption := 'Experimental Blender version. Basic compatibility was tested.'
+    else
+      BlenderSupportNotice.Caption := 'Newer Blender version selected. Setup will check required features. This version has not been officially tested.';
+  end;
 end;
 
 function BlenderSelectionError(): String;
@@ -213,12 +224,12 @@ begin
   if not SameText(ExtractFileName(Exe), 'blender.exe') or not FileExists(Exe) then
     Result := 'Browse to blender.exe. Blender 5.2.x and 5.3.x are supported, and 5.0.x and 5.1.x are experimental.'
   else if not GetVersionComponents(Exe, Major, Minor, Revision, Build) then
-    Result := 'Setup could not read the selected Blender version. Select a Blender 5.0.x to 5.3.x executable.'
-  else if not (SupportedBlender(Major, Minor) or ExperimentalBlender(Major, Minor)) then
-    Result := Format('The selected executable is Blender %d.%d.%d. Select Blender 5.2.x or 5.3.x for official support, or 5.0.x or 5.1.x for experimental compatibility.', [Major, Minor, Revision]);
+    Result := 'Setup could not read the selected Blender version. Choose Blender 5.0 or newer.'
+  else if not PermittedBlender(Major) then
+    Result := Format('The selected executable is Blender %d.%d.%d. StudioFree requires Blender 5.0 or newer.', [Major, Minor, Revision]);
   if Result = '' then begin
     Log(Format('StudioFree selected Blender %d.%d.%d at %s', [Major, Minor, Revision, Exe]));
-    if ExperimentalBlender(Major, Minor) then Log('StudioFree Blender compatibility is experimental for this selection.');
+    if not SupportedBlender(Major, Minor) then Log(BlenderSupportNotice.Caption);
   end;
   FinishStage('blender-preflight', Started, Result = '');
 end;
@@ -244,7 +255,7 @@ begin
   if Error or (Pos('STUDIOFREE_STAGE=', S) <> 1) then Exit;
   Log(S);
   if S = 'STUDIOFREE_STAGE=blender-version' then
-    SetInstallStatus('Confirming the Blender version...')
+    SetInstallStatus('Checking the Blender version and required features...')
   else if S = 'STUDIOFREE_STAGE=verify-incoming' then
     SetInstallStatus('Verifying the package inventory...')
   else if S = 'STUDIOFREE_STAGE=blender-repository' then
@@ -280,7 +291,7 @@ begin
   BlenderPage := CreateInputFilePage(wpWelcome,
     'Select Blender',
     'StudioFree MoCap is installed into your Blender user extension repository.',
-    'Choose Blender 5.2 or 5.3 for official support. Blender 5.0 and 5.1 are experimental. Browse to select a portable installation.');
+    'Choose Blender 5.2 or 5.3 for official support. Blender 5.0 and 5.1 are experimental. Newer versions are allowed after a feature check. Browse for any eligible installation.');
   BlenderPage.Add('Blender executable:', 'Executables|*.exe', '.exe');
   BlenderChoices := TNewComboBox.Create(BlenderPage);
   BlenderChoices.Parent := BlenderPage.Surface;

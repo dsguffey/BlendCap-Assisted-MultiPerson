@@ -5,6 +5,7 @@ Runtime provisioning is external to Preferences and owned by VTA setup/repair.
 """
 import bpy
 from .blendcap_vta_product import PRODUCT_NAME
+from .blendcap_vta_compatibility import blender_support, compatibility_notice, missing_blender_capabilities
 from .blendcap import registration as _registration
 
 
@@ -229,6 +230,9 @@ class BLENDCAP_AddonPreferences(bpy.types.AddonPreferences):
         layout.label(text='Source, review, generation and retarget settings belong to the project.')
         box = layout.box()
         box.label(text='Runtime and diagnostics', icon='INFO')
+        notice = compatibility_notice(bpy.app.version)
+        if notice:
+            box.label(text=notice, icon='INFO')
         box.label(text='MoCap setup/repair manages runtime and model locations.')
         box.label(text='Use Advanced → Open Logs Folder for project diagnostics.')
         box.label(text='Developer source configuration is separate from project data.')
@@ -241,6 +245,11 @@ classes = (
 
 
 def register():
+    if blender_support(bpy.app.version) == "blocked":
+        raise RuntimeError("StudioFree requires Blender 5.0 or newer")
+    missing = missing_blender_capabilities(bpy)
+    if missing:
+        raise RuntimeError("StudioFree requires Blender APIs: " + ", ".join(missing))
     # Feature classes/props first so the operators the preferences UI
     # references already exist, then the preferences panel itself.
     _registration.register()

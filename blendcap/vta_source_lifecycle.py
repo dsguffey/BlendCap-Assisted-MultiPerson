@@ -8,6 +8,7 @@ import bpy
 from . import vta_scene_session as session
 from .vta_scene_timing import SCENE_TAG, SCENE_VERSION, source_rate
 from ..blendcap_vta_review import ReviewLocation, companion_root_for_blend
+from ..vta_protocol import VIDEO_OPEN_ERROR
 
 from .vta_scene_characters import KEY as CHARACTER_MEMBERSHIP
 BINDING = (SCENE_TAG, 'vta_project_id', 'vta_source_id', 'vta_source_video_sha256')
@@ -78,12 +79,18 @@ def configure(context, filename):
     strip = None
     try:
         channel = max((s.channel for s in seq.strips), default=0) + 1
-        strip = seq.strips.new_movie(path.stem, str(path), channel=channel, frame_start=1)
-        fps, count = float(strip.fps), int(strip.frame_duration)
+        try:
+            strip = seq.strips.new_movie(path.stem, str(path), channel=channel, frame_start=1)
+        except RuntimeError as exc:
+            raise ValueError(VIDEO_OPEN_ERROR) from exc
+        duration = getattr(strip, 'frame_duration', None)
+        if duration is None:
+            duration = strip.frame_final_duration  # The newly created strip is untrimmed.
+        fps, count = float(strip.fps), int(duration)
         element = strip.elements[0]
         width, height = int(element.orig_width), int(element.orig_height)
         if not math.isfinite(fps) or fps <= 0 or min(count, width, height) <= 0:
-            raise ValueError('Video metadata is unavailable or invalid.')
+            raise ValueError(VIDEO_OPEN_ERROR)
         value,project,publish=stage(client,root,path,fps=fps,count=count,width=width,height=height)
         source=value['source'];digest=source['video_sha256']
         source_rate(source)  # Reject unsupported timing before publishing anything.

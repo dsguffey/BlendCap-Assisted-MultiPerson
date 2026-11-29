@@ -1,7 +1,7 @@
 """Assemble isolated Windows AI runtimes from a pinned CPython archive and wheels.
 
 Installed site-packages are build inputs only. Each selected distribution must
-have a wheel RECORD, and every copied file is checked against its RECORD hash.
+have a wheel RECORD. OpenCV is repacked with a separately pinned video-only DLL.
 The lock records exact distribution versions and RECORD identities without
 embedding developer paths in the installed components.
 """
@@ -19,8 +19,10 @@ import shutil
 import subprocess
 
 if __package__:
+    from .studiofree_compliance import LOCK as CODEC_LOCK, checked
     from .build_portable_control import CPYTHON_31210_SHA256, build as build_control, digest
 else:
+    from studiofree_compliance import LOCK as CODEC_LOCK, checked
     from build_portable_control import CPYTHON_31210_SHA256, build as build_control, digest
 
 
@@ -132,7 +134,24 @@ def selected_files(site: Path, role: str, expected: dict | None) -> tuple[list, 
     return sorted(files.values(), key=lambda row: row[0].as_posix().casefold()), sorted(versions, key=lambda row: row["name"])
 
 
-def build(archive: Path, site: Path, role: str, output: Path, lock: Path | None) -> dict:
+def edit_wheel_record(source: Path, target: Path, member: Path,
+                      replacement: tuple[str, int] | None) -> None:
+    with source.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.reader(stream))
+    matches = [i for i, row in enumerate(rows) if row[0] == member.as_posix()]
+    if len(matches) != 1:
+        raise ValueError(f"Wheel RECORD must list {member} once")
+    if replacement is None:
+        del rows[matches[0]]
+    else:
+        sha256, size = replacement
+        value = base64.urlsafe_b64encode(bytes.fromhex(sha256)).rstrip(b"=").decode("ascii")
+        rows[matches[0]][1:] = ["sha256=" + value, str(size)]
+    with target.open("w", newline="", encoding="utf-8") as stream:
+        csv.writer(stream).writerows(rows)
+
+
+def build(archive: Path, site: Path, role: str, output: Path, lock: Path | None, reduced_ffmpeg: Path) -> dict:
     archive, site, output = archive.resolve(strict=True), site.resolve(strict=True), output.resolve()
     if role not in PACKAGES or not site.name == "site-packages":
         raise ValueError("Expected a supported role and explicit site-packages input")
@@ -146,6 +165,15 @@ def build(archive: Path, site: Path, role: str, output: Path, lock: Path | None)
     source_files, versions = selected_files(site, role, expected)
     if digest(archive) != CPYTHON_31210_SHA256:
         raise ValueError("CPython archive differs from pinned source")
+    codec_lock = json.loads(CODEC_LOCK.read_text(encoding="utf-8"))
+    codec = codec_lock["opencv_ffmpeg"][role]
+    codec_rel = Path(codec["dll_path"]).relative_to(Path(role) / "Lib" / "site-packages")
+    replacement = checked(reduced_ffmpeg, reduced_ffmpeg.parent, codec["dll_sha256"])
+    original = checked(site / codec_rel, site, codec["upstream_dll_sha256"])
+    avif_rel = Path("PIL/_avif.cp312-win_amd64.pyd")
+    avif = checked(site / avif_rel, site, codec_lock["excluded_pillow_avif"][role])
+    if not {original, avif}.issubset(source for source, _, _ in source_files):
+        raise ValueError("Wheel RECORD omits a pinned codec input")
     try:
         py_report = build_control(archive, output)
         scripts = output / "Scripts"
@@ -162,9 +190,20 @@ def build(archive: Path, site: Path, role: str, output: Path, lock: Path | None)
             if rel.as_posix() in EXCLUDED_NATIVE[role]:
                 excluded_seen.add(rel.as_posix())
                 continue
+            if source == avif:
+                continue
             target = destination / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+            if source == original:
+                shutil.copyfile(replacement, target)
+                checked(target, output, codec["dll_sha256"])
+            elif target.name == "RECORD" and owner.startswith("opencv-"):
+                edit_wheel_record(source, target, codec_rel,
+                                  (codec["dll_sha256"], replacement.stat().st_size))
+            elif target.name == "RECORD" and owner == "pillow":
+                edit_wheel_record(source, target, avif_rel, None)
+            else:
+                shutil.copyfile(source, target)
             report_files.append({"path": rel.as_posix(), "owner": owner,
                                  "bytes": target.stat().st_size, "sha256": digest(target)})
         if excluded_seen != EXCLUDED_NATIVE[role]:
@@ -199,9 +238,11 @@ def main() -> None:
     parser.add_argument("--role", choices=sorted(PACKAGES), required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--lock", type=Path)
+    parser.add_argument("--reduced-ffmpeg", type=Path, required=True,
+                        help="Exact role-specific video-only OpenCV FFmpeg DLL from the source lock")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    report = build(args.archive, args.site, args.role, args.output, args.lock)
+    report = build(args.archive, args.site, args.role, args.output, args.lock, args.reduced_ffmpeg)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"role": args.role, "python": report["python"],

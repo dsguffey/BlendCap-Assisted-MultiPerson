@@ -6,7 +6,8 @@ will be supplied with the commercial release.
 
 | Symptom | First check |
 | --- | --- |
-| Installer cannot find Blender or rejects its version | Use Blender 5.2.x or 5.3.x for official support. Blender 5.0.x and 5.1.x show an experimental warning. Blender 4.5 LTS and other versions are unsupported. Close Blender and choose a discovered installation, or use **Browse** to select the portable copy's `blender.exe`. |
+| Installer cannot find Blender or rejects its version | Use Blender 5.2.x or 5.3.x for official support. Blender 5.0.x and 5.1.x show an experimental warning. Newer versions are permitted after a required-feature check and show a compatibility notice. Blender 4.5 LTS and older releases are unsupported. Close Blender and choose a discovered installation, or use **Browse** to select the portable copy's `blender.exe`. |
+| A video opens in Blender but StudioFree cannot analyze it | Check its video codec as well as the file extension. Convert a copy to constant-frame-rate H.264 MP4 with the intended orientation, then import it as a new source. An audio track does not prevent import when the video codec and container are supported. |
 | Windows shows an unexpected publisher or signature error | Check **Properties → Digital Signatures → Details** on the installer EXE. Obtain a fresh official package if Windows reports an invalid signature or the publisher fails to match the official download page. |
 | Installer reports missing or changed package files | Extract the entire official ZIP again. Keep the EXE and `payload` together. Do not bypass verification or combine versions. |
 | Installation appears slow | Check the named setup stage. If it fails or appears stalled, record the stage and approximate time spent there. Include the relevant setup and maintenance log entries. |

@@ -6,13 +6,16 @@ from pathlib import Path
 
 def run(folder,video,first,last):
     import cv2,numpy as np
+    from vta_protocol import VIDEO_OPEN_ERROR, VIDEO_OPEN_FAILED
     from vta_protocol.process import watch_parent
     watch_parent(int(os.environ.pop('VTA_PROVIDER_PARENT')))
     folder=Path(folder).resolve(strict=True)
     if folder.name!='frames' or not folder.parent.name.startswith('rotation-'):raise ValueError('Invalid camera frame directory.')
-    cv2.setNumThreads(1);capture=cv2.VideoCapture(video)
+    cv2.setNumThreads(1);capture=cv2.VideoCapture(video, cv2.CAP_FFMPEG)
     try:
-        if not capture.isOpened():raise ValueError('Source video unavailable.')
+        if not capture.isOpened():
+            print(VIDEO_OPEN_ERROR, file=sys.stderr)
+            return VIDEO_OPEN_FAILED
         for number in range(last+1):
             if (folder.parent/'cancel').exists():return
             ok,frame=capture.read()
@@ -30,4 +33,4 @@ def run(folder,video,first,last):
 
 if __name__=='__main__':
     sys.dont_write_bytecode=True;sys.path.insert(0,str(Path(__file__).resolve().parent))
-    run(sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]))
+    sys.exit(run(sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4])))
