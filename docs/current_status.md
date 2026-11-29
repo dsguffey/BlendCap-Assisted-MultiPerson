@@ -1,12 +1,13 @@
 # StudioFree MoCap — current checkpoint and Public 1.0 roadmap
 
-Updated **2026-11-28**. The shared installer, Azure Artifact Signing integration,
+Updated **2026-11-29**. The shared installer, Azure Artifact Signing integration,
 compiled engine, and production licensing implementation are in place. The
 owner confirmed installation and maintenance-level uninstall on a separate
 Windows laptop. Final interactive owner QA is temporarily deferred. Commercial
-distribution awaits rights and notices closeout, production Gumroad inputs,
-and final verification of a signed production candidate. The owner accepted
-the libquadmath relink verification. Release requires final owner QA and a
+distribution awaits final customer terms and territories, production Gumroad
+inputs, and verification of a signed production candidate. The owner accepted
+the libquadmath relink verification and conditionally authorized redistribution
+of all five pinned groups. Release requires final owner QA and a
 completed, owner-approved demonstration video. [Commercial readiness checklist](studiofree_commercial_readiness.md)
 
 **StudioFree MoCap** is the tentative public name. **MoCap** is the user-facing
@@ -119,7 +120,7 @@ than automatically for each layout edit.
 | Portable AI runtime | Separate pinned CPython 3.12 control/body/analysis environments passed relocated import and representative GPU inference checks. | Clean-machine GPU/driver compatibility and final package verification. |
 | Offline installer and maintenance | The owner confirmed installation and maintenance-level uninstall. The shared installer now displays native uninstall confirmation before verification and keeps progress visible through cleanup. The QA ZIP includes early Blender discovery and staged setup progress. The laptop recorded 20 min 13 sec for maintenance. [Installer lifecycle](studiofree_installer_lifecycle.md) | Final interactive install and uninstall checks with the updated package, including visible feedback, setup timings, and owner-data preservation. |
 | Blender support and Scenes | 5.2.x and 5.3.x are officially supported. 5.0.x and 5.1.x are experimental with a setup notice. Headless release-extension tests covered installation, panel setup, runtime discovery, scene creation and keyframe save/reopen. 4.5 LTS is unsupported because it lacks the workspace Sequencer API. The revised Scenes controls are in the signed QA ZIP. Delete Scene is deferred because native deletion can break surviving scene references and existing recovery can prune companion records. [Owner QA handoff](research/studiofree_owner_laptop_qa_final_20261127.md) | Interactive StudioFree runtime, licensing UI, tooltip, source selection, and real-clip animation on the laptop. |
-| Distribution compliance | Exact Microsoft REDIST and Intel runtime matches are recorded. The updated legal bundle probe verified 220 entries, and the owner accepted the modified libquadmath relink, numerical tests and disposable SAM3 results. The inspected payload keeps the proprietary core compiled. | Owner confirms Visual Studio entitlement, gated Meta acquisition, readable detector adapter authority and approval, the NVIDIA nvJitLink determination, customer terms and territories, and all five component dispositions. Verify the actual production payload and legal bundle. [Commercial readiness checklist](studiofree_commercial_readiness.md) |
+| Distribution compliance | Exact Microsoft and Intel matches, the Community redistribution basis, Meta acquisition evidence and owner attestation, readable adapter approval and accepted nvJitLink filename uncertainty are recorded. The owner accepted the libquadmath relink and conditionally approved all five pinned groups. | Finalize customer terms and lawful sales territories, including applicable codec obligations. Keep the production inventory gate open until mandatory conditions are satisfied, then verify the signed package and its legal bundle. [Commercial readiness checklist](studiofree_commercial_readiness.md) |
 | Security and signing | Azure Artifact Signing is integrated. The shared Inno setup and uninstaller passed Public Trust, publisher and timestamp checks, and the commercial gate rejects the signed internal QA setup. [Signing runbook](studiofree_artifact_signing.md) | Build and independently verify the actual production-signed candidate using the documented version, provenance and product gates. |
 | Documentation | [Maintainer architecture](maintainer_architecture.md), [customer guide](studiofree_customer_guide.md) and [support guide](studiofree_support.md) are drafted. | Owner review of customer wording, support channel, terms and final build-specific requirements. |
 | Demonstration video | Completion and owner approval are pending. | **Mandatory before release.** Complete the StudioFree MoCap demonstration video and obtain explicit owner approval of the final cut. |
