@@ -21,13 +21,19 @@ remain pending. Verify this wording against the exact candidate before release.
   in MKV, Motion JPEG and MPEG-4 Part 2 in AVI, and VP8 in WebM. Supported
   videos can include audio tracks. StudioFree uses the video frames.
 
-## Compatibility and known limits
+## Customer prerequisites and version support
+
+- Windows x64, an eligible Blender installation, and a compatible NVIDIA GPU
+  and Windows driver. See the customer guide for the tested hardware example
+  and space planning. The minimum GPU, VRAM and driver combination awaits
+  clean-machine verification.
+- Internet access for first activation and later license verification.
 
 - Blender **5.2.x and 5.3.x** are the officially tested series. **5.0.x and
   5.1.x** are experimental. Newer versions are permitted with a notice when
   required APIs are present. Blender 4.5 LTS and older versions are unsupported.
-- AI inference requires a compatible NVIDIA GPU and Windows driver. The
-  minimum combination and clean-machine performance await final verification.
+
+## Known limits
 - Variable-frame-rate footage can seek to unintended frames. For accurate
   review, convert a copy to constant-frame-rate H.264 MP4 with the intended
   orientation. AV1, VP9, VVC, ProRes and MPEG-2 video are outside the supplied

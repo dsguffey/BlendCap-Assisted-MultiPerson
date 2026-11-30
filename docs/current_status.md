@@ -12,24 +12,21 @@ completed, owner-approved demonstration video. [Commercial readiness checklist](
 
 ## Production candidate preparation
 
-- Confirm the submitted North Carolina business name registration, final
-  seller identity and publisher disclosures. The installer still declares
-  `AppPublisher=Arcomade`. Confirm applicable regulatory and privacy obligations
-  and implement the approved business retention policy.
-- Resolve the submitted AVC and VCL inquiries and HEVC Advance agreement
-  request, record VP8 confirmation, and confirm paid professional use and
-  lawful territories. Record final commercial authorization for all five
-  component inventories.
-- Approve the final EULA, Privacy Notice, customer guide and support guide
-  by exact hash for the product version. Approve downstream conditions and
-  configure the production Gumroad listing, key delivery and seat policy.
-- Commit synchronized non-development versions, generate and verify one signed
-  production candidate, and obtain interactive owner acceptance. Confirm the
-  supported GPU/driver guidance using clean-machine evidence. Obtain explicit
-  owner approval of the completed demonstration video before publication.
+- **External:** North Carolina business name confirmation, AVC and VCL responses,
+  HEVC Advance agreement terms and VP8 enrollment confirmation are pending.
+- **Owner:** Confirm the legal seller, privacy and regulatory obligations,
+  paid professional-use coverage and lawful territories. Finalize downstream
+  conditions, five-group inventory authorization, approval of the four customer
+  documents, and production Gumroad setup and seat terms.
+- **Codex:** Once authorized, reconcile `AppPublisher=Arcomade` with the
+  approved publisher identity, synchronize the release versions, pin the
+  approved docs and component spec, and generate and verify the signed candidate.
+- **Project manager and owner:** The project manager plans interactive QA.
+  The owner accepts the exact signed candidate and explicitly approves the
+  completed demonstration video before publication.
 
 [Build procedure and input status](studiofree_production_candidate.md) ·
-[Owner acceptance checklist](studiofree_production_qa.md) ·
+[Automated candidate verification](studiofree_production_qa.md) ·
 [Provisional 1.0 release notes](studiofree_release_notes_1_0.md)
 
 **StudioFree MoCap** is the tentative public name. **MoCap** is the user-facing

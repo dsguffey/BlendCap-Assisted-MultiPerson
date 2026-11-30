@@ -156,37 +156,18 @@ bounded messages. The license key entry is transient in Blender.
 ## Remaining release gates
 
 Use the [production candidate runbook](studiofree_production_candidate.md)
-and [owner acceptance checklist](studiofree_production_qa.md). Verify the
+and [automated candidate verification](studiofree_production_qa.md). Verify the
 [provisional release notes](studiofree_release_notes_1_0.md) against the signed
 candidate before approval.
 
-1. Finalize compliant customer terms and lawful sales territories, including
-   any applicable codec requirements. Finalize the production Gumroad product
-   ID and configuration. Release requires the [approved customer documents](#customer-documents-and-release-approval).
-   After mandatory redistribution
-   conditions are satisfied, record the commercial inventory dispositions for
-   the five exact approved groups. [Recorded owner decisions and inventory identities](studiofree_redistribution_closeout.md#commercial-approval-checklist)
-2. When owner QA resumes, verify the signed internal build's StudioFree runtime,
-   licensing UI and a fresh real-clip workflow in Blender 5.3. Confirm the
-   updated install and uninstall UX on a disposable project or test profile.
-   [Previous owner QA handoff](research/studiofree_owner_laptop_qa_final_20261127.md)
-3. Verify the implemented [forward-compatible Blender policy](current_status.md#approved-blender-compatibility-policy)
-   on the final installer and runtime, and confirm the narrowed video inventory.
-4. Build one production candidate from matching non-development versions,
-   clean public and private commits and approved inputs. Verify the final ZIP's
-   hash, exact manifest and inventory, production identity, licensing and
-   commercial gates, and absence of proprietary engine source. Verify the
-   bundled notices, matching public and third-party source, pinned OpenBLAS and
-   libquadmath archives and updated instructions, and the original vendor DLL.
-   Verify both Azure signatures, expected publisher and profile, trust chain,
-   and timestamps. The Azure route takes two signing operations per fresh build.
-   [Signing runbook](studiofree_artifact_signing.md)
-5. Verify production license delivery and activation, offline behavior, and
-   final interactive customer-package QA on the signed candidate. Obtain owner
-   acceptance of that candidate.
-6. **Complete the StudioFree MoCap demonstration video and obtain explicit
-   owner approval of the final cut before commercial publication.** Publication
-   remains a separate owner decision.
+| Responsibility | Remaining gate |
+| --- | --- |
+| External dependencies | North Carolina assumed business name confirmation, AVC and VCL responses, HEVC Advance agreement terms, and VP8 enrollment confirmation. Establish applicable patent coverage and paid professional use. Azure browser authentication may need renewal at build time. |
+| Owner | Confirm the legal publisher, required business and privacy obligations, lawful sales territories and final downstream terms. Approve all five exact commercial component dispositions. Approve the final EULA, Privacy Notice, customer guide, and support guide for the product version. Configure production Gumroad and supply the product ID, paid key delivery and activation and seat terms. Accept the exact signed candidate and explicitly approve the completed demonstration video. |
+| Codex | After approvals and build authorization, reconcile installer `AppPublisher` and customer disclosures, synchronize non-development versions, record the approved document hashes, and prepare the final component spec. Generate one signed production candidate through the complete stage, verify both signatures and the exact artifacts, and deliver the automated evidence. |
+| Project manager | Plan interactive owner QA and coordinate the demonstration video. Keep the canonical owner project and companion data out of test runs. |
+
+Commercial publication requires all gates and a separate owner decision.
 
 Delete Scene, further installer optimization, automatic seat recovery,
 additional engine signing, and an auto-updater can wait until after 1.0.
@@ -201,6 +182,25 @@ files alongside the [customer guide](studiofree_customer_guide.md) and
 approved the commercial policy and retention periods. Final wording and
 commercial publication still require approval.
 
+### Owner policy decisions recorded
+
+- Worldwide sales wherever legally permitted, subject to confirmed rights and
+  applicable trade controls.
+- Perpetual use of the purchased major version for personal and commercial use,
+  with individual and business multi-seat licenses. Released minor updates and
+  fixes for that major version are included. Future major versions may require
+  a separate purchase. No mandatory subscription.
+- An unconditional 14-day money-back guarantee, subject to statutory and
+  purchase-platform requirements. Reasonable support without guaranteed
+  response times at the official support address.
+- The provisional Privacy Notice's publisher-side retention periods are
+  approved. Final privacy wording and implementation still require review.
+- Conditional approval of the revised analysis and body inventories is tied to
+  the exact verified file-set SHA-256 values. Commercial packaging awaits final
+  authorization. [Inventory approval record](studiofree_redistribution_closeout.md#revised-inventory-approval-record)
+
+### Submitted external requests
+
 - The North Carolina assumed business name filing was submitted. Record its
   confirmation and final legal publisher name and required contact details.
   Reconcile the approved identity with the installer publisher metadata,
@@ -209,6 +209,9 @@ commercial publication still require approval.
   was requested, and VP8 enrollment was submitted. Record replies and VP8
   confirmation. Establish patent coverage and permitted paid professional use
   before relying on either in sale or support materials.
+
+### Final customer and seller requirements
+
 - Finalize component-specific Microsoft, Meta, NVIDIA, Intel and other
   downstream conditions and customer/distributor acceptance. Preserve GPL and
   LGPL permissions. Confirm sales territories in light of patent and trade

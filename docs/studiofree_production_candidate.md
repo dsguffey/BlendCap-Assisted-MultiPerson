@@ -25,6 +25,17 @@ Set customer requirements from the clean-machine acceptance results.
 [Signing runbook](studiofree_artifact_signing.md) ·
 [Customer document approval](studiofree_commercial_readiness.md#customer-documents-and-release-approval)
 
+The supported production entry point stages with `--complete`. The runtime
+builder requires the reduced DLL pins and omits the native Pillow AVIF module.
+The approved component manifest, full stage, and final stage verification
+check the codec inventory again. An original unrestricted FFmpeg DLL or an
+added Pillow `_avif` module fails these checks. Supply the complete stage to
+the ZIP packager. The standalone packager's legacy path for a manifest without
+`compliance_required` still checks both FFmpeg hashes through the legal bundle,
+but skips the extra-codec inventory check. Treat such a stage as ineligible
+for release. A direct packaging route for that case needs an explicit codec
+inventory check before it can be considered a supported production path.
+
 ## Build once the inputs are approved
 
 1. Start in the public checkout with the matching private sibling checkout.
@@ -63,6 +74,6 @@ Set customer requirements from the clean-machine acceptance results.
    verified output rather than recompiling just to check signatures.
 3. Expect the ZIP in `.build/release-<build-id>/`. Retain the build report,
    compiled engine provenance, installer build info, distribution receipt and
-   ZIP SHA-256. Complete the [candidate verification and owner checklist](studiofree_production_qa.md)
+   ZIP SHA-256. Complete the [automated candidate verification](studiofree_production_qa.md)
    on those exact bytes. Owner acceptance and explicit approval of the completed
    demonstration video are required before commercial publication.
