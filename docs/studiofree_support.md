@@ -7,7 +7,9 @@ The download channel still awaits commercial approval.
 | Symptom | First check |
 | --- | --- |
 | Installer cannot find Blender or rejects its version | Use Blender 5.2.x or 5.3.x for official support. Blender 5.0.x and 5.1.x show an experimental warning. Newer versions are permitted after a required-feature check and show a compatibility notice. Blender 4.5 LTS and older releases are unsupported. Close Blender and choose a discovered installation, or use **Browse** to select the portable copy's `blender.exe`. |
+| Blender reports a Vulkan startup error | Check whether Blender offers an OpenGL fallback and whether Blender itself opens before trying StudioFree. Include the Blender version, graphics backend, NVIDIA GPU and driver in the report. Graphics compatibility and CUDA inference are separate checks. |
 | A video opens in Blender but StudioFree cannot analyze it | Check its video codec as well as the file extension. Convert a copy to constant-frame-rate H.264 MP4 with the intended orientation, then import it as a new source. An audio track does not prevent import when the video codec and container are supported. |
+| Seeking lands on unexpected frames | Variable-frame-rate footage can behave differently when seeking than when played sequentially. Convert a copy to constant-frame-rate H.264 MP4 and import it as a separate source before reviewing. |
 | Windows shows an unexpected publisher or signature error | Check **Properties → Digital Signatures → Details** on the installer EXE. Obtain a fresh official package if Windows reports an invalid signature or the publisher fails to match the official download page. |
 | Installer reports missing or changed package files | Extract the entire official ZIP again. Keep the EXE and `payload` together. Do not bypass verification or combine versions. |
 | Installation appears slow | Check the named setup stage. If it fails or appears stalled, record the stage and approximate time spent there. Include the relevant setup and maintenance log entries. |
@@ -21,6 +23,7 @@ The download channel still awaits commercial approval.
 | Generated motion has an unwanted transition | Inspect native Blender keys, remove unsuitable intermediate keys, adjust interpolation and preserve useful anchors. Regenerate a limited range only when needed. Occlusion can require manual edits. |
 | Export or retarget is disabled/refused | Use Object Mode, select an eligible generated Character for **Export BVH**, or choose a supported target profile for **Retarget Animation**. Check the selected frame range and the profile's required skeleton. |
 | Update or rollback fails | Keep the complete matching package and previous release available. Do not edit installed files. Use the verified installer to repair, or contact support for rollback procedure. |
+| Uninstall seems stalled or reports failure | Use Windows Installed Apps with Blender closed. Allow verification and cleanup to finish. If it fails, include the named stage and the relevant setup or maintenance log excerpt. Keep your `.blend` and `_vta` files together. |
 
 In **Resources → Logs and Support**, choose **Open Logs Folder**. A failed
 operation may also show **Go to Log** beside its details. For installation or
@@ -44,6 +47,7 @@ customer projects.
 - Does it recur with the same project or a disposable new project?
 - Optional relevant, sanitized log excerpt:
 
-Support contact: **[final owner-approved support channel to be added before
-publication]**. Include screenshots only after checking for private footage,
-paths and license information.
+Email [studiofreesoftware@gmail.com](mailto:studiofreesoftware@gmail.com).
+Check screenshots for private footage, paths and license information before
+sharing. The [Privacy Notice](studiofree_privacy_notice.md) describes support
+data and retention.

@@ -1,5 +1,7 @@
 # System Requirements
 
+> This page covers upstream BlendCap. See the [StudioFree MoCap customer guide](studiofree_customer_guide.md#before-you-install) for StudioFree 1.0 requirements and unverified hardware limits.
+
 BlendCap runs a fairly heavy pose estimation model locally on your machine, so the hardware matters more than it does for most add-ons. This page covers what BlendCap needs to run well, and what to expect on different hardware.
 
 ---

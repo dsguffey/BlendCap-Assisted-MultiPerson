@@ -14,13 +14,14 @@ the official seller channel when it becomes available.
   warning for these versions and lets you continue. Basic setup, registration,
   runtime discovery, and blank scene creation passed with 5.0.1 and 5.1.2.
   Blender 4.5 LTS and older versions are unsupported.
-- The current AI inference path requires a compatible NVIDIA GPU and driver.
-  The exact minimum GPU and driver are **pending clean-machine release QA**;
-  the development machine's GPU is not a minimum specification.
+- AI inference requires a CUDA-capable NVIDIA GPU and a compatible Windows
+  driver. An RTX 5070 Ti with driver 616.92 ran the development checks. The
+  minimum supported GPU, VRAM and driver combination is pending clean-machine
+  release QA.
 - The last full internal package was about **10.58 GB to download** and
-  **15.60 GB extracted**. Allow **at least 60 GB free** during installation
-  for extraction, versioned releases and staging. Final customer package size
-  must be checked when that package is built.
+  **15.60 GB extracted**. Plan for **60 GB free** for extraction, versioned
+  releases and staging. Confirm the final download and disk requirements on
+  the release's download page.
 - Internet access is needed for initial license activation and later license
   revalidation. An already activated installation has a limited offline grace
   period; see [Licensing](#licensing-and-offline-use).
@@ -40,8 +41,11 @@ video codec and container are supported. StudioFree processes the video frames.
 If a clip is unsupported, use a converter you already have to make an MP4
 copy with **H.264 video, constant frame rate, and the intended orientation**.
 Keep the original and import the converted copy as a new source. Variable
-frame rate can make exact seeks unreliable. ProRes, VP9, AV1, VVC and legacy
-MPEG-2 video are outside the supplied decoder's coverage.
+frame rate can cause seeks to land on different frames than sequential
+decoding. Use constant frame rate for frame-sensitive review and tracking.
+ProRes, VP9, AV1, VVC and legacy MPEG-2 video are outside the supplied decoder's
+coverage. Real rotated phone footage and HEVC Main10 repeatability are pending
+final owner verification.
 
 ## Install and first launch
 
@@ -51,7 +55,7 @@ MPEG-2 video are outside the supplied decoder's coverage.
 2. Right-click the installer EXE and open **Properties → Digital Signatures**.
    Select the signature and click **Details**. Windows should report a valid
    signature and show the publisher named on the official download page. The
-   current Public Trust certificate identifies **David Guffey**. Obtain a
+   previously verified Public Trust profile displayed **David Guffey**. Obtain a
    fresh official package if the signature is missing or invalid, or the
    publisher differs. Windows SmartScreen may still show a warning.
 3. Close Blender and double-click the installer. Choose a detected Blender
@@ -72,7 +76,8 @@ verification or substitute files from another build. See
 
 1. In **MoCap Setup**, choose **Create MoCap Workspace**. Open **Scenes** and
    use **New Scene** or **Load Scene**. Save the `.blend` file, then choose a
-   clip with **Video Source → Browse**. A Blender `.blend` file and its adjacent
+   clip with **Video Source → Browse**. Create or load a scene first to enable
+   Browse. A Blender `.blend` file and its adjacent
    `_vta` project companion belong together; keep both when moving a project.
 2. In **Analyze**, choose **Whole Source** or **Frame Range** and analyze the
    footage. Analysis produces detected **Candidates**: observations of people
@@ -119,8 +124,7 @@ in **Object Mode**, choose the **VTA Depth** viewport tool and drag its handle.
 With Auto Key on, the tool adds native Blender Object Location keys; with Auto
 Key off, it changes location without adding a key. The Character's **Depth**
 child row shows these native keys. Blender Undo/Redo, Graph Editor editing and
-ordinary interpolation apply. [Depth guidance](vta_depth.md) has the exact
-selection and keying behavior.
+ordinary interpolation apply.
 
 ## Export and retarget
 
@@ -135,9 +139,7 @@ Object Mode, select a compatible target profile and frame range, then run the
 command. The bake creates a new Action and retains prior animation. The current
 profile set includes Mixamo FK, stock generated Rigify FK, Unreal/Epic UE4 FK,
 UE5 Manny/Quinn and Godot Humanoid skeleton profiles. Validation depth varies
-by profile; [profile status and constraints](vta_retarget_profiles.md) are the
-authority. Arbitrary rigs, control rigs and universal retarget compatibility
-are not promised.
+by profile. Use a target whose skeleton matches the selected profile.
 
 ## Licensing and offline use
 
@@ -155,9 +157,12 @@ revocation, chargeback, unresolved dispute or ended entitlement can stop
 protected work immediately. Reinstallation, compatible updates and repair
 preserve the protected local entitlement for the same Windows user. A
 different user or a lost entitlement may require activation again. A personal
-license is for one person. Team activation limits follow the purchased seat
-count. Contact the seller's support channel if a team seat needs recovery.
-Final customer terms and support channel are pending owner approval.
+license is for one person. For a multi-seat entitlement, a new activation
+consumes a use against the purchased seat allowance. Checking status, routine
+revalidation and retrying validation do not consume another use. Email
+[studiofreesoftware@gmail.com](mailto:studiofreesoftware@gmail.com) about
+recovering a seat for a replaced workstation. Check the purchase terms for
+the final activation and seat conditions.
 
 ## Update, repair, rollback and uninstall
 
@@ -190,8 +195,9 @@ recovery, arbitrary third-party rig retargeting, non-NVIDIA inference and
 non-Windows configurations are outside the 1.0 validation scope. Use one of the
 officially supported Blender versions for production projects.
 
-**Resources → Credits** provides concise acknowledgments. The extracted ZIP
-has the full notices in `payload/legal/Third-Party-Notices/` and the matching
-source materials in `payload/legal/Corresponding-Source/`. The public Blender
-integration derives from BlendCap. Its attribution and license are included
-with those materials.
+Read the [EULA](studiofree_eula.md) and [Privacy Notice](studiofree_privacy_notice.md)
+for license terms and what Gumroad receives during verification. The commercial
+ZIP includes the customer documents under `payload/Customer-Documents`.
+Third-party notices, matching source and replacement instructions are under
+`payload/legal`. After installation, use the **StudioFree MoCap** Start menu
+links to both folders. **Resources → Credits** provides acknowledgments.

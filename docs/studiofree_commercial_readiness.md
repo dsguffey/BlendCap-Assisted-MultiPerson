@@ -155,6 +155,11 @@ bounded messages. The license key entry is transient in Blender.
 
 ## Remaining release gates
 
+Use the [production candidate runbook](studiofree_production_candidate.md)
+and [owner acceptance checklist](studiofree_production_qa.md). Verify the
+[provisional release notes](studiofree_release_notes_1_0.md) against the signed
+candidate before approval.
+
 1. Finalize compliant customer terms and lawful sales territories, including
    any applicable codec requirements. Finalize the production Gumroad product
    ID and configuration. Release requires the [approved customer documents](#customer-documents-and-release-approval).
