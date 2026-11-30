@@ -1,8 +1,8 @@
 # StudioFree MoCap support and troubleshooting — release candidate draft
 
-Start with the [customer guide](studiofree_customer_guide.md). This page is
-prepared for final release QA; the final support contact and download channel
-will be supplied with the commercial release.
+Start with the [customer guide](studiofree_customer_guide.md). For support,
+email [studiofreesoftware@gmail.com](mailto:studiofreesoftware@gmail.com).
+The download channel still awaits commercial approval.
 
 | Symptom | First check |
 | --- | --- |

@@ -3,7 +3,8 @@
 Updated **2026-11-29**. The owner accepted the libquadmath relink verification
 and accepted the uninstaller usability and legal-bundle changes subject to
 final owner QA. The November 27 inventory received conditional owner
-authorization. The reduced analysis and body inventories need fresh approval.
+authorization. The owner conditionally approved the revised analysis and body
+inventories. Final commercial authorization remains pending.
 Customer distribution awaits satisfaction of the remaining
 licensing conditions, production licensing, a verified signed candidate,
 final owner QA, and completion and
@@ -55,7 +56,7 @@ pinned sources, rebuild instructions, and LGPL permissions in the final release.
 | **Engine and remaining native dependency notices** | Preserve the exact CPython and numerical wheel notices, pinned OpenBLAS and libquadmath sources and verified replacement instructions, and the Intel license and notices from the byte-identical vendor NuGet redistributables. Verify the complete bundle and applicable GCC/LGPL terms for the candidate. [Artifact-specific native mapping](studiofree_redistribution_closeout.md#native-notice-mapping) |
 | **Nuitka 4.3.5 embedded runtime** | The updated legal builder pins the exact compiler/runtime notices and Runtime Library Exception. Verify the eligible compiled output and notices on the production candidate. [Pinned release](https://pypi.org/project/Nuitka/4.3.5/) · [Pinned runtime exception](https://github.com/Nuitka/Nuitka/blob/4.3.5/LICENSE-RUNTIME.txt) |
 | **Customer terms, territories and source delivery** | Owner approves the terms and supported markets. Preserve GPL rights for the public integration and LGPL rights and accessible matching source for both FFmpeg DLLs. Scope proprietary terms to the proprietary component and apply third-party conditions to their components. Resolve any material codec/patent question in the chosen markets with qualified advice. Keep exact license texts and component attribution. [FFmpeg compliance guidance](https://ffmpeg.org/legal.html) |
-| **Commercial inventory approval** | Three unchanged groups retain their conditional authorization and the revised analysis and body groups require review. Production packaging is blocked until mandatory conditions are met and the commercial spec records `redistribution: approved` for each. Independently verify the signed candidate and legal bundle. [Five-group disposition](studiofree_redistribution_closeout.md#commercial-approval-checklist) |
+| **Commercial inventory approval** | All five groups have conditional authorization, including the revised analysis and body groups. Production packaging is blocked until mandatory conditions are met and the commercial spec records `redistribution: approved` for each. Independently verify the signed candidate and legal bundle. [Five-group disposition](studiofree_redistribution_closeout.md#commercial-approval-checklist) |
 
 Inno requests that commercial users purchase a license and describes purchase
 as optional in its FAQ. The compiler is a build tool. Buying a license is an
@@ -67,6 +68,10 @@ public/private split. Customer terms, territories, Gumroad configuration and
 support settings are being coordinated separately and remain pending here.
 
 ## Codec licensing closeout
+
+The [revised inventory approval record and patent closeout](studiofree_redistribution_closeout.md#revised-inventory-approval-record)
+detail the exact inputs for owner approval, current codec agreements, sales
+territories, and the customer EULA and downstream delivery checklist.
 
 The production-intended preparation pins the two video-only OpenCV FFmpeg
 plugins and rejects the unrestricted wheel DLLs. Both alternative decoding
@@ -88,8 +93,8 @@ claims for the other retained decoders and container functionality.
 [Via AVC](https://www.via-la.com/licensing-programs/avc-h-264/)
 · [Access Advance HEVC](https://accessadvance.com/topic-what-do-we-license/)
 
-The analysis and body inventories need fresh owner authorization before
-commercial packaging. Keep the corresponding-source archives, exact
+The analysis and body inventories have conditional owner authorization.
+Record the final commercial disposition before packaging. Keep the corresponding-source archives, exact
 [build and replacement instructions](../tools/reduced_ffmpeg/REBUILD.md),
 and LGPL terms with the final package. Verify rotated phone footage and
 Main10 repeatability on the owner laptop.
@@ -152,7 +157,8 @@ bounded messages. The license key entry is transient in Blender.
 
 1. Finalize compliant customer terms and lawful sales territories, including
    any applicable codec requirements. Finalize the production Gumroad product
-   ID and configuration and the support route. After mandatory redistribution
+   ID and configuration. Release requires the [approved customer documents](#customer-documents-and-release-approval).
+   After mandatory redistribution
    conditions are satisfied, record the commercial inventory dispositions for
    the five exact approved groups. [Recorded owner decisions and inventory identities](studiofree_redistribution_closeout.md#commercial-approval-checklist)
 2. When owner QA resumes, verify the signed internal build's StudioFree runtime,
@@ -179,3 +185,57 @@ bounded messages. The license key entry is transient in Blender.
 
 Delete Scene, further installer optimization, automatic seat recovery,
 additional engine signing, and an auto-updater can wait until after 1.0.
+
+## Customer documents and release approval
+
+The customer terms and data disclosures live in the provisional [EULA](studiofree_eula.md)
+and [Privacy Notice](studiofree_privacy_notice.md). Maintain these Markdown
+files alongside the [customer guide](studiofree_customer_guide.md) and
+[support guide](studiofree_support.md). The official business contact is
+[studiofreesoftware@gmail.com](mailto:studiofreesoftware@gmail.com). The owner
+approved the commercial policy and retention periods. Final wording and
+commercial publication still require approval.
+
+- The North Carolina assumed business name filing was submitted. Record its
+  confirmation and final legal publisher name and required contact details.
+  Reconcile the approved identity with the installer publisher metadata,
+  signing identity disclosures, checkout, EULA, and Privacy Notice.
+- H.264 and VCL Advance inquiries were submitted, the HEVC Advance agreement
+  was requested, and VP8 enrollment was submitted. Record replies and VP8
+  confirmation. Establish patent coverage and permitted paid professional use
+  before relying on either in sale or support materials.
+- Finalize component-specific Microsoft, Meta, NVIDIA, Intel and other
+  downstream conditions and customer/distributor acceptance. Preserve GPL and
+  LGPL permissions. Confirm sales territories in light of patent and trade
+  controls. [Downstream checklist](studiofree_redistribution_closeout.md#customer-eula-and-downstream-delivery-checklist)
+- Confirm exact individual and business activation rules, seat recovery, and
+  checkout disclosures. Test Gumroad production purchase and key delivery,
+  refund behavior, revalidation and offline operation on the signed candidate.
+- Confirm the privacy controller identity, applicable legal bases, providers'
+  roles and international-transfer safeguards, and the requests process.
+  Implement and verify the approved retention periods for support email,
+  attachments, billing records and backups where applicable. Document how to
+  communicate material notice changes. These are publisher practices distinct
+  from local application storage and Gumroad's independent records.
+
+**Mandatory for each commercial distribution.** Include the current
+owner-approved EULA, Privacy Notice, customer installation and usage guide,
+and support guide in `payload/Customer-Documents`. Include the complete
+third-party notices and licenses, exact corresponding source and applicable
+library replacement and relinking instructions in `payload/legal`. The
+commercial installer provides Start menu links to both installed folders.
+Verify the extracted ZIP and the installed links in final interactive QA.
+If an HTML, PDF or storefront edition is needed, generate it from the approved
+Markdown in the same release and verify its content and links. Maintain the
+Markdown as the editable source.
+
+After explicit owner approval, commit `docs/studiofree_customer_documents_approval.json`
+with `product_version`, `approved_by`, and a `sha256` object mapping the four
+Markdown basenames to SHA-256 of their exact UTF-8 bytes. Keep approval evidence
+in the release record. The commercial stage rejects a missing approval,
+a draft, a different version or a hash mismatch. It copies the verified
+source bytes into the authenticated payload. Commercial ZIP verification
+compares the staged documents with the approved source again. Any edit or
+release version change requires renewed approval and pins. Internal QA can
+proceed under its existing isolated rules. No commercial approval record
+exists for the provisional drafts.

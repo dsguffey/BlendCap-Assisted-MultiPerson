@@ -383,6 +383,44 @@ class ReleaseLifecycleTests(unittest.TestCase):
             package_distribution.package(installer, self.a, self.root / "internal.zip",
                                          internal_validation=True)
 
+    def test_customer_documents_require_current_approval_and_exact_staged_bytes(self):
+        source = self.root / "document-source"
+        with patch.object(release, "ROOT", source):
+            with self.assertRaisesRegex(ValueError, "owner-approved"):
+                release.verify_customer_documents(self.a, maintenance.PRODUCT)
+            pins = {}
+            manifest = json.loads((self.a / "package.json").read_bytes())
+            for name in release.CUSTOMER_DOCUMENTS:
+                content = f"# Approved {name}\n".encode()
+                pins[name] = hashlib.sha256(content).hexdigest()
+                write(source / "docs" / name, content)
+                rel = f"Customer-Documents/{name}"
+                write(self.a / rel, content)
+                manifest["files"].append(dict(path=rel, bytes=len(content), sha256=pins[name],
+                                              component="Customer-Documents"))
+            approval = dict(product_version=manifest["product_version"], approved_by="Fixture owner", sha256=pins)
+            write(source / release.DOCUMENT_APPROVAL, json.dumps(approval).encode())
+            write(self.a / "package.json", json.dumps(manifest).encode())
+            self.assertEqual(release.verify_stage(self.a), manifest)
+            release.verify_customer_documents(self.a, maintenance.PRODUCT)
+            with self.assertRaisesRegex(ValueError, "does not match this release"):
+                release.approved_customer_documents("different-version")
+
+            name = release.CUSTOMER_DOCUMENTS[-1]
+            write(source / "docs" / name, b"# Revised\n")
+            with self.assertRaisesRegex(ValueError, "differs from owner-approved bytes"):
+                release.verify_customer_documents(self.a, maintenance.PRODUCT)
+            write(source / "docs" / name, b"# Provisional draft\n")
+            with self.assertRaisesRegex(ValueError, "still a draft"):
+                release.verify_customer_documents(self.a, maintenance.PRODUCT)
+            write(source / "docs" / name, f"# Approved {name}\n".encode())
+            content = b"# Substituted after approval\n"
+            write(self.a / manifest["files"][-1]["path"], content)
+            manifest["files"][-1].update(bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
+            write(self.a / "package.json", json.dumps(manifest).encode())
+            with self.assertRaisesRegex(ValueError, "Staged customer document differs"):
+                release.verify_customer_documents(self.a, maintenance.PRODUCT)
+
     def test_marked_customer_stage_rejects_missing_compliance_bundle(self):
         path = self.a / "package.json"
         manifest = json.loads(path.read_text())

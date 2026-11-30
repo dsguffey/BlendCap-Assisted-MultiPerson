@@ -25,6 +25,11 @@ SOURCE_SUFFIXES = {".py", ".json", ".toml", ".yaml", ".yml", ".txt", ".md", ".cs
 FORBIDDEN_PARTS = {".git", "__pycache__", ".build", "tests", "research", "logs"}
 EXTENSION_FORBIDDEN = FORBIDDEN_PARTS | {"tools", "checkpoints", "venv"}
 ROOT_EXCLUDE = {"vta_package.py", "save_face_data.py", "convert_source.py", "overlay_track.py"}
+CUSTOMER_DOCUMENTS = (
+    "studiofree_eula.md", "studiofree_privacy_notice.md",
+    "studiofree_customer_guide.md", "studiofree_support.md",
+)
+DOCUMENT_APPROVAL = "docs/studiofree_customer_documents_approval.json"
 
 
 def run(*args: str, cwd: Path = ROOT, env: dict | None = None) -> str:
@@ -47,7 +52,8 @@ def require_committed_source(repo: Path) -> None:
     from tools.studiofree_compliance import BUILD_FILES
 
     relevant = ((extension_member(name) or name.startswith("installer/") or
-                 name in BUILD_FILES) for name in status) if repo == ROOT else (
+                 name == DOCUMENT_APPROVAL or name in BUILD_FILES or
+                 name in {"docs/" + doc for doc in CUSTOMER_DOCUMENTS}) for name in status) if repo == ROOT else (
         (name.startswith(("vta_core/", "vta_protocol/")) or "/" not in name)
         and Path(name).suffix.lower() in {".py", ".json", ".toml"} for name in status)
     if any(relevant):
@@ -79,6 +85,38 @@ def regular_file(path: Path, boundary: Path) -> None:
             break
         if getattr(ancestor, "is_junction", lambda: False)():
             raise ValueError(f"Junction in package source: {ancestor}")
+
+
+def approved_customer_documents(version: str) -> dict[str, bytes]:
+    record = ROOT / DOCUMENT_APPROVAL
+    if not record.is_file():
+        raise ValueError("Commercial packaging requires an owner-approved customer document record")
+    regular_file(record, ROOT)
+    approval = json.loads(record.read_text(encoding="utf-8"))
+    if (not isinstance(approval, dict) or approval.get("product_version") != version or
+            not isinstance(approval.get("approved_by"), str) or not approval["approved_by"].strip() or
+            not isinstance(approval.get("sha256"), dict) or set(approval["sha256"]) != set(CUSTOMER_DOCUMENTS)):
+        raise ValueError("Customer document approval does not match this release")
+    documents = {}
+    for name in CUSTOMER_DOCUMENTS:
+        source = ROOT / "docs" / name
+        regular_file(source, ROOT)
+        content = source.read_bytes()
+        if not content.strip() or any(marker in content.lower() for marker in
+                (b"provisional draft", b"not approved for publication", b"release candidate draft")):
+            raise ValueError(f"Customer document is still a draft: {name}")
+        if hashlib.sha256(content).hexdigest() != approval["sha256"][name]:
+            raise ValueError(f"Customer document differs from owner-approved bytes: {name}")
+        documents[name] = content
+    return documents
+
+
+def verify_customer_documents(stage: Path, version: str) -> None:
+    for name, approved in approved_customer_documents(version).items():
+        path = stage / "Customer-Documents" / name
+        regular_file(path, stage)
+        if path.read_bytes() != approved:
+            raise ValueError(f"Staged customer document differs from owner approval: {name}")
 
 
 def extension_member(name: str) -> bool:
@@ -309,6 +347,8 @@ def verify_stage(stage: Path) -> dict:
         from tools.studiofree_compliance import verify as verify_compliance, verify_codec_inventory
         verify_codec_inventory(data["files"])
         verify_compliance(stage)
+        if not data.get("internal_test"):
+            verify_customer_documents(stage, data["product_version"])
     return data
 
 
@@ -319,6 +359,10 @@ def stage(args: argparse.Namespace) -> Path:
         raise ValueError("Internal technical components cannot enter a complete customer build")
     if internal_validation and (args.complete or args.components or not args.internal_components):
         raise ValueError("Internal validation requires only internal-test component inventories")
+    documents = {}
+    if args.complete:
+        from vta_protocol.runtime import PRODUCT_VERSION
+        documents = approved_customer_documents(PRODUCT_VERSION)
     if full_payload and not all((args.ffmpeg4_source, args.ffmpeg5_source,
                                  args.opencv4_archive, args.opencv5_archive,
                                  args.openblas_source)):
@@ -355,6 +399,11 @@ def stage(args: argparse.Namespace) -> Path:
     try:
         source.mkdir(parents=True)
         stage_root.mkdir()
+        if documents:
+            customer_dir = stage_root / "Customer-Documents"
+            customer_dir.mkdir()
+            for name, content in documents.items():
+                (customer_dir / name).write_bytes(content)
         copy_extension_source(source)
         configure_extension_profile(source, internal_validation=internal_validation)
         build_extension(blender, source, stage_root / "blendcap.zip", destination / "blender-profile")

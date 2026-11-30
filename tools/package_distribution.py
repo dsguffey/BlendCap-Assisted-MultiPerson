@@ -15,10 +15,10 @@ import subprocess
 import zipfile
 
 try:
-    from .studiofree_release import sha256, verify_stage
+    from .studiofree_release import sha256, verify_customer_documents, verify_stage
     from .studiofree_maintenance import verify_payload
 except ImportError:
-    from studiofree_release import sha256, verify_stage
+    from studiofree_release import sha256, verify_customer_documents, verify_stage
     from studiofree_maintenance import verify_payload
 
 
@@ -66,6 +66,8 @@ def package(installer: Path, payload: Path, output: Path, *, test_fixture: bool 
         raise ValueError("Internal distribution requires a marked, compliance-checked payload")
     if not test_fixture:
         verify_payload(payload, complete=True, allow_internal=internal_validation)
+        if not internal_validation and not manifest.get("compliance_required"):
+            verify_customer_documents(payload, manifest["product_version"])
         try:
             from .studiofree_compliance import verify as verify_compliance
         except ImportError:

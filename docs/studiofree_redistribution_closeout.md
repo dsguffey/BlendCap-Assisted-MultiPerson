@@ -144,17 +144,129 @@ group inventories match the previously reviewed file sets.
 
 | Revised group | Exact file-set SHA-256 | Files | Bytes | Owner disposition |
 | --- | --- | ---: | ---: | --- |
-| `analysis` | `76f8f3d67cc957e8a10a41a748e615fde936f05f2a7f5af2cef2c146c0fc101a` | 16,154 | 2,873,990,255 | Pending |
-| `body` | `4fbee29d8cc28c1f93ff2f385e83cfb4fa2cfa9a88d07e3e8d21c7a1eb4d9a56` | 18,392 | 8,897,745,338 | Pending |
+| `analysis` | `76f8f3d67cc957e8a10a41a748e615fde936f05f2a7f5af2cef2c146c0fc101a` | 16,154 | 2,873,990,255 | Conditionally approved |
+| `body` | `4fbee29d8cc28c1f93ff2f385e83cfb4fa2cfa9a88d07e3e8d21c7a1eb4d9a56` | 18,392 | 8,897,745,338 | Conditionally approved |
 
 The separate compiled engine uses the same Microsoft route and its exact
 Nuitka and NumPy notices. The production inventory gate remains blocked while
-owner approval, final customer terms, territories and applicable codec
+final commercial authorization, customer terms, territories and applicable codec
 obligations are pending.
 Once those obligations are satisfied, use an exact-hash commercial inventory
 with `redistribution: approved` for each group. The internal manifest stays
 `internal-test-only`. Verify the actual signed candidate separately, including
 all current notices, matching sources and the unchanged vendor OpenBLAS DLL.
+
+### Revised inventory approval record
+
+The owner conditionally approved the two revised file-set digests above. On
+2026-11-29 the local `reduced-components-internal.json` spec had SHA-256
+`536b1838688d81ae080fe071d81a574ac1454d4fe4d4a20b254ed05638d3acdc`.
+The changed files were checked against their actual bytes and the removed
+AVIF modules were confirmed absent. Each role has three changed files
+(the FFmpeg DLL and the two wheel RECORDs), one removed module and zero
+new paths. The other three file sets match the reviewed reference. Record
+the two digests, approving owner, date and conditions in the final approval
+record. Commercial dispositions stay pending until the obligations below are closed.
+
+## Reduced codec patent closeout
+
+The shipped Windows OpenCV plugins use FFmpeg n4.4.5 and n7.1. Both register
+H.264, HEVC, H.263, MJPEG, MJPEGB, MPEG-4 Part 2, VP8 and raw video decoders.
+They keep local MP4/MOV, Matroska/WebM and AVI container parsing and selected
+elementary inputs. They have no audio decoder or encoder, no FFmpeg video
+encoder, and no AV1, VP9, VVC, MPEG-2, VC-1 or ProRes decoder. The Pillow AVIF
+modules are omitted. Container parsing and reading an audio stream's metadata
+do not implement AAC decoding. No AAC codec agreement is identified for the
+reduced build. StudioFree sells an offline desktop analyzer and does not
+supply a video streaming service. The published software product schedules
+are the relevant starting point. LGPL and other copyright permissions do not
+supply third-party patent rights. No applicable upstream patent grant was
+established for these H.264 or HEVC implementations. [FFmpeg legal guidance](https://ffmpeg.org/legal.html)
+
+| Program | Before first commercial distribution | After launch under the agreement |
+| --- | --- | --- |
+| Via LA AVC/H.264 Patent Portfolio License | Obtain the current PC software agreement or document another valid basis for the applicable claims. Confirm the selling entity, whether the paired runtime DLLs and reinstall/update deliveries count as one unit per copy, any fixed fees and the below-threshold report or election. Confirm whether use in paid client work fits the downstream grant, which expressly refers to personal and internal business use. | Published PC software schedule gives one entity per affiliated group the first 100,000 units per year at $0, then $0.20 per unit through five million and $0.10 beyond. No fixed entry or minimum annual charge is listed for this category. Reporting cadence and any zero-report election need the current agreement. [Via AVC agreement request, fees and patent list](https://www.via-la.com/licensing-programs/avc-h-264/) |
+| VCL Advance HEVC portfolio, formerly Via LA HEVC/VVC | Request the HEVC-only agreement and confirm the scope of its portfolio, relevant unit count, any fixed charges and reporting below the allowance. Record applicable separate or overlapping rights. | Current published schedule gives one entity per affiliated group the first 100,000 units per year at $0, then $0.30 in Region 1 and $0.20 in Region 2. No fixed entry or minimum annual charge is listed in the public schedule. Use the agreement for submissions, due dates and any zero-unit reporting. [VCL Advance](https://accessadvance.com/licensing-programs/vcl-advance/) · [Current VCL schedule](https://www.via-la.com/licensing-programs/hevc-vvc/) |
+| Access Advance HEVC Advance Platform Patent Portfolio License | Request the exemplar, confirm separately sold desktop software, one-copy counting, digital country of manufacture, quarterly credit eligibility, reports, marking and payment dates. Confirm professional customer use and any past reportable distributions. The FAQ states there is no initial payment to join. Trademark agreement and logo use are optional for the lower rate. Patent marking is required under the program. | From July 1, 2026, published R1/R2 software rates are $1.111/$0.555 per paid copy in compliance without the logo, $1.00/$0.50 with it, and $1.333/$0.667 standard. The published in-compliance credit is $6,250 per quarter with no carryover. Confirm its application to this SKU. The credit may cover a quarter's bill, while reporting, marking and recordkeeping still apply. Submit quarterly reports and pay amounts due. [Agreement request and marking](https://accessadvance.com/licensing-programs/hevc-advance/) · [Current rate and credit schedules](https://accessadvance.com/wp-content/uploads/2025/07/HEVC-Advance-Program-Overview-July-2026.pdf) · [FAQ](https://accessadvance.com/faq/) |
+
+At 100, 1,000 or 10,000 cumulative sales, the advertised Via AVC and VCL
+unit royalties would be $0 if the units qualify and the annual allowance
+is available. At those same volumes, Access Advance alone would accrue gross
+Region 1 royalties of $111.10, $1,111 or $11,110 at the compliant no-logo
+rate. A confirmed unused quarterly credit would cover 100 or 1,000 copies
+even in one quarter. At 10,000 Region 1 copies, one quarter would leave
+$4,860 due while four equal quarters would leave $0, assuming full credit
+eligibility and no other credit use. These are scenarios, not a fee quote.
+Allowances and credits affect payment. Obtain or document rights before
+the first sale or commercial distribution, including any offer covered by
+applicable law or terms. Keep sales and other potentially reportable delivery
+records by copy, date and destination from launch. Confirm refunds, trials,
+updates and reinstalls in the agreement. Access has a duplicate-royalty
+adjustment process that requires an election/amendment and supporting data.
+Common administration does not establish common portfolio coverage. Velos
+still asserts its own HEVC patent rights. No public small-publisher rate or
+separate fee was established for its claims or other residual licensors.
+[Duplicate royalty policy](https://accessadvance.com/duplicate-royalty-policy/) ·
+[Velos filing at the USPTO](https://ptacts.uspto.gov/ptacts/public-informations/petitions/1524981/download-documents?artifactId=uDvvz09rOrBXdyEq4bMHtI8O0QPUjYnA5EIHIcAiB1f9ygbWjt5PXpA)
+
+- **VP8.** Both builds use FFmpeg's native VP8 decoder, so do not rely on
+  Google's implementation-specific WebM patent grant. Google publishes an
+  implementation-independent, worldwide royalty-free reciprocal VP8
+  cross-license covering VP8 decoding and software sales for the covered
+  claims. Review reciprocity and covered entities before electing to join.
+  Record either the registration or the documented alternative basis. No
+  volume-based royalty was identified under that cross-license. [WebM grant](https://www.webmproject.org/license/additional/) · [VP8 agreement and enrollment](https://www.webmproject.org/cross-license/vp8/agreement/)
+- **MPEG-4 Part 2 and H.263.** MPEG-4 Visual is separate from AVC. Via's 2025
+  Visual list showed two remaining Brazilian entries. Via's November 2026
+  attachment marks those exact patents expired on January 26 and July 19,
+  2026, respectively. Those listed rights give no basis for a prospective
+  Visual royalty or excluding Brazil. Separate unlisted claims remain outside
+  that finding. The ITU records H.263 declarations without verifying
+  enforceability. No current small-publisher pool
+  schedule was established for H.263, MJPEG/MJPEGB, raw video or the retained
+  container parsers. Include these in the scoped review without budgeting a
+  speculative fee. [Via MPEG-4 Visual patent list](https://www.via-la.com/wp-content/uploads/Final-April-1-2025-MPEG-4-Visual-Attachment-1.pdf) · [Via November 2026 dates for the two matching patent numbers](https://www.via-la.com/wp-content/uploads/2026/11/Final-November-1-2026-AVC-Attachment-1.pdf) · [ITU H.263 declarations](https://www.itu.int/ITU-T/recommendations/related_ps.aspx?id_prod=4242)
+- **Image codecs outside FFmpeg.** Both OpenCV bindings retain JPEG, WebP
+  and JPEG 2000 image functionality. The pinned notices already include IJG
+  attribution and libwebp/OpenJPEG terms. Preserve these notices and the NVIDIA
+  nvJPEG terms. Google publishes an implementation-specific grant for the
+  libwebp code and the JPEG committee documents royalty-free commitments for
+  JPEG 2000 Part 1. No additional product fee was identified for those image
+  libraries in this review. [libwebp grant](https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/PATENTS) · [JPEG committee](https://jpeg.org/downloads/htj2k/HTJ2K_draft_cfp.pdf)
+
+For territories, use current pool patent lists and the actual country of sale
+and digital manufacture. Access assesses coverage when a listed patent is in
+force in either country. The US is Region 1, so a US-only launch would not
+avoid the documented codec issue. The rate regions alone provide no reason to
+exclude a country. Trade controls give a separate basis for exclusions. Hold
+sales to Cuba, Iran, North Korea and Crimea or other covered regions of
+Ukraine pending documented authorization, and screen restricted parties and
+end uses globally. Review Russia, Belarus and Syria specifically under the
+current rules and actual software classification before enabling sales there.
+Document the applicable controls across checkout, delivery and support.
+[HEVC territory rules](https://accessadvance.com/topic-where-and-when-is-a-royalty-due/) ·
+[OFAC programs](https://ofac.treasury.gov/sanctions-programs-and-country-information) ·
+[BIS EAR Part 746](https://www.bis.gov/regulations/ear/746) ·
+[Consolidated Screening List](https://www.trade.gov/consolidated-screening-list)
+
+## Customer EULA and downstream delivery checklist
+
+| Scope | Required treatment |
+| --- | --- |
+| StudioFree proprietary engine | Scope seat, activation, transfer and reverse-engineering provisions to the proprietary material, subject to mandatory law and the component exceptions below. Provide a third-party schedule that identifies covered files and makes the component licenses control those materials. |
+| Microsoft VC++ REDIST | Obtain agreement from distributors and external end users to protections at least as strong as the applicable Visual Studio license for the Microsoft object code. Keep the binaries unmodified and embedded with substantial StudioFree functionality. Preserve notices and trademark limits, and keep the developer's Microsoft indemnity obligation in the release record. [Community 2026 distributable-code terms](https://visualstudio.microsoft.com/license-terms/vs2026-ga-community/) |
+| GPL public integration and LGPL libraries | Preserve GPL grants to use, modify and redistribute the public integration and supply its exact corresponding source. Supply exact FFmpeg/OpenCV and OpenBLAS/libquadmath materials, recipes and verified replacement/relink instructions. Permit modification for customer use and reverse engineering to debug those modifications under LGPL 2.1 §6. Keep source access and lawful independent replacement free of StudioFree EULA restrictions. Assess GPLv3 installation-information duties if the delivery arrangement triggers them. Review any patent agreement's downstream field, territorial terms or restrictions for conflicts with GPL/LGPL before signing. [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html) · [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) · [OpenBLAS relink](studiofree_openblas_relink.md) |
+| SAM 3, SAM 3D Body and DINOv3 | Ship all three exact agreements and distribute covered materials and derivatives under their own terms. Preserve research attribution, component-specific reverse-engineering restrictions, privacy and data-protection compliance, trade controls and the stated prohibited end uses. Preserve each license's warranty, liability, IP, termination and indemnity terms as written. Keep MHR under its separate Apache terms. [Model and adapter provenance](#models-and-adapter) |
+| NVIDIA CUDA and cuDNN | Pass through compatible rights, restrictions and NVIDIA IP protections scoped to the supplied NVIDIA components. Keep them app-local in object code with the substantial application, preserve notices, and apply the agreements' critical-use and trade-control restrictions. Maintain user privacy, security and legal rights. Keep a publisher process to report known or suspected noncompliance in writing and enforce the agreed terms. The exact nvJitLink filename interpretation remains the recorded owner decision. [CUDA 12.8](https://docs.nvidia.com/cuda/archive/12.8.0/eula/index.html) · [CUDA 13.0](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html) · [cuDNN 9.7.1](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.7.1/reference/eula.html) · [cuDNN 9.19](https://docs.nvidia.com/deeplearning/cudnn/backend/v9.19.0/reference/eula.html) |
+| Intel and remaining third-party notices | Keep Intel OpenMP unmodified with its binary-specific use and modification limits, no endorsement and the exact copyright and license material. Preserve PyTorch, OpenCV, CPython, numerical wheels, MoGe, MHR and other notices with their applicable MIT/BSD/Apache/PSF and similar terms. Retain Kinesia CC0 provenance, required copyright and attribution, notices of changes where required, and the Nuitka and GCC runtime exceptions with the associated texts and source obligations. [Native notice mapping](#native-notice-mapping) |
+| Patent agreements and local law | Add only marking, downstream permitted-use language and other conditions actually required by approved agreements. Preserve applicable consumer rights and separately check the privacy and trade-control treatment of checkout, activation, support and footage. Avoid suggesting that the purchase includes broad rights to distribute encoded video. |
+
+Before sale, the owner must approve the two digests and final customer terms,
+record the applicable patent basis and allowed territories, and authorize any
+required agreements. Then apply the existing all-five-component approval gate
+and production licensing and signing checks. Final signed-package verification,
+interactive owner QA including Main10 repeatability and rotated phone footage,
+and the completed owner-approved demonstration video remain release gates.
 
 ## Optional precautions
 

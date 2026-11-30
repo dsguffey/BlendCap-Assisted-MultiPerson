@@ -82,6 +82,12 @@ Source: "{src}\payload\*"; DestDir: "{app}\payload"; Flags: external recursesubd
 ; A full replacement must remove A-only files before copying payload B.
 Type: filesandordirs; Name: "{app}\payload"
 
+#ifndef InternalValidation
+[Icons]
+Name: "{userprograms}\StudioFree MoCap\Customer Documents"; Filename: "{app}\payload\Customer-Documents"
+Name: "{userprograms}\StudioFree MoCap\Third-Party Notices and Source"; Filename: "{app}\payload\legal"
+#endif
+
 [Code]
 var
   BlenderPage: TInputFileWizardPage;
