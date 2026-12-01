@@ -35,7 +35,9 @@ for member in sys.path:
         raise RuntimeError("Python import path escapes its packaged component: " + member)
 modules = {"control": ("ssl", "ctypes"),
            "body": ("torch", "torchvision", "cv2", "numpy", "scipy", "PIL"),
-           "analysis": ("torch", "torchvision", "cv2", "numpy", "PIL", "pkg_resources", "huggingface_hub")}
+           "analysis": ("asyncio", "_asyncio", "concurrent.futures", "ctypes.util",
+                        "logging.handlers", "multiprocessing", "torch", "torchvision", "cv2",
+                        "numpy", "PIL", "pkg_resources", "huggingface_hub")}
 for name in modules[role]:
     importlib.import_module(name)
 if role == "body":

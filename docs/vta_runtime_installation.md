@@ -125,6 +125,22 @@ Do not relocate an arbitrary copied development venv: construct/provision it at
 its final versioned location and activate only after tests pass. Source execution
 can explicitly reference existing environments; that is not a clean install.
 
+For compiled execution, `analysis_python` must point to a self-contained
+portable CPython analysis runtime. A conventional virtual environment can
+import `asyncio` when launched directly via its base Python. The compiled
+SAM3 worker cannot use that virtual environment's base interpreter. When
+updating a development deployment, verify the engine and adapter protocol
+hashes and the portable runtime together before switching the runtime config.
+
+The December 1 desktop regression used a pre-fix compiled engine and a
+conventional analysis venv. The November portable-runtime fixes (`1adf893`,
+`45d462c`, `d8c06b6` in the private engine) were already on the production
+branch. The desktop was switched to the verified compiled engine and the
+pinned portable analysis component. The release probes now exercise `asyncio`
+and neighboring standard-library imports through both the compiled detector
+boundary and standalone packaged Python. No model download or additional
+Python package is needed.
+
 Models are bundled/mirrored only after exact-artifact provenance and downstream
 terms are approved. Otherwise setup must implement the upstream-authorized account,
 assent/download flow and validate exact hashes; never embed the owner's token or
