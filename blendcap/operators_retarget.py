@@ -846,8 +846,7 @@ class BLENDCAP_OT_apply_retarget(bpy.types.Operator):
                 short = (f"Frame {self._frames_done}/"
                          f"{self._frames_total}  (ESC to cancel)")
             context.workspace.status_text_set(
-                format_workspace_status(
-                    "BlendCap Retarget", pct, short))
+                format_workspace_status("BlendCap Retarget", pct))
             retarget_progress_state.update({
                 'running': True,
                 'phase': "Retargeting",

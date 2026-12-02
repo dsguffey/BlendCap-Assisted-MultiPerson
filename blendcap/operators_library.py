@@ -587,9 +587,7 @@ class BLENDCAP_OT_apply_arkit(bpy.types.Operator):
             # is the final stretch (95). Panel bar reads the same raw
             # value so the two displays always agree.
             pct = min(95.0, arkit_state['progress'])
-            self._set_status(context, format_workspace_status(
-                "BlendCap ARKit", pct,
-                f"{arkit_state['status_text']}  (Esc to cancel)"))
+            self._set_status(context, format_workspace_status("BlendCap ARKit", pct))
             # Keep the in-panel progress bar ticking.
             _tag_redraw('VIEW_3D')
             return {'RUNNING_MODAL'}
@@ -620,8 +618,7 @@ class BLENDCAP_OT_apply_arkit(bpy.types.Operator):
             load_path = self._npz_path
             smooth_status = "FAILED (raw)"
 
-        self._set_status(context, format_workspace_status(
-            "BlendCap ARKit", 95, "applying keys"))
+        self._set_status(context, format_workspace_status("BlendCap ARKit", 95))
         # try/finally: an exception here (unreadable NPZ, non-editable
         # linked shape keys, ...) must still tear down the timer and
         # drop arkit_state['running'], or the panel is stuck on the

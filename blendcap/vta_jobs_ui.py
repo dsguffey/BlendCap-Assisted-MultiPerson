@@ -4,7 +4,7 @@ Background tasks carry only neutral inputs. Draw/poll uses this cached state;
 reopening never replays inference or applies animation automatically.
 """
 from dataclasses import replace
-import hashlib,json,os,time
+import hashlib,json,os,time,traceback
 from pathlib import Path
 from uuid import uuid4
 import bpy
@@ -167,12 +167,14 @@ def _start(context,kind,*,recover=False,native_edit=None):
                 return prepared,plan
         else:
             selected=map_visible_analysis_range(location,*domain,wm.blendcap_vta_analyze_start,wm.blendcap_vta_analyze_end) if wm.blendcap_vta_analyze_scope=='RANGE' else domain
+            job['analysis_total'] = selected[1] - selected[0] + 1
             def prepare():return backend.prepare_analysis(location,selected,request_id=pointer['job_id'])
         job['runtime']=runtime;_persist(root,pointer);_active=job;_launch(job,'prepare',prepare)
     _messages[_key(scene,kind)]='Preparing isolated '+kind+' job…'
     if kind=='generation':
         ui.clear_operation_feedback('animation',context);ui._generation_status='';ui._generation_details=''
     if not bpy.app.timers.is_registered(tick):bpy.app.timers.register(tick,first_interval=.05)
+    ui.vta_invalidation.request_redraw()
 
 def start_generation(context,*,native_edit=None):return _start(context,'generation',native_edit=native_edit)
 def start_analysis(context):return _start(context,'analysis')
@@ -261,24 +263,64 @@ def _settled(job,message):
     from . import vta_review_ui as ui
     ui._cache_signature=None;ui._display.clear();ui.vta_invalidation.request_redraw()
 
-def _failure_feedback(job,details):
+def _failure_feedback(job,details,*,error=None):
     if job['pointer']['kind']=='generation':
         from types import SimpleNamespace
         from . import vta_review_ui as ui
+        folder = job['root']/'.vta-engine/jobs'/job['handle'].job_id
+        log = None
+        if folder.is_dir() and folder.resolve().is_relative_to(job['root']):
+            for name in ('provider.log', 'events.json', 'status.json'):
+                candidate = folder/name
+                if candidate.is_file() and candidate.resolve().parent == folder.resolve():
+                    log = candidate
+                    break
+            host_log = folder/('host-'+uuid4().hex+'.log')
+            try:
+                with host_log.open('x', encoding='utf-8', errors='replace') as stream:
+                    stream.write(f"Job: {job['handle'].job_id}\nHost phase: {job['phase']}\n")
+                    if log is not None:
+                        stream.write(f'Worker diagnostics: {log.name}\n')
+                    stream.write(((''.join(traceback.format_exception(error))) if error else details)[-16000:])
+                log = host_log
+            except OSError:
+                pass  # Keep the existing worker diagnostic link if the host log cannot be written.
         ui.set_operation_feedback('animation','Couldn’t update the animation.',details,
             context=SimpleNamespace(scene=job['scene'],window_manager=bpy.context.window_manager),
             disposition='Prior animation retained. Recover or discard the job explicitly.',
-            log=job['root']/'.vta-engine/jobs'/job['handle'].job_id/'job.log')
+            log=log)
+
+def _analysis_counts(job):
+    total = job.get('analysis_total')
+    progress = job.get('progress')
+    if progress is None:
+        return 0, total or 0
+    completed, pending = progress['completed'], progress['total']
+    if total is None:
+        return completed, pending
+    # The worker reports only the frames that were missing from the cache.
+    return min(total, completed + max(0, total - pending)), total
+
 
 def _status(job,status):
     if (status['project_id'],status['source_id'])!=(job['pointer']['project_id'],job['pointer']['source_id']):
         raise ValueError('Job project/source differs from the intended Scene; no native output applied.')
+    previous = job.get('status') or {}
     job['status']=status;state=status['state']
+    progress = status['progress']
+    if progress is not None and progress != job.get('progress'):
+        job['progress'] = progress
+        from .vta_invalidation import request_redraw
+        request_redraw()
+    elif (state == 'awaiting-decision') != (previous.get('state') == 'awaiting-decision'):
+        from .vta_invalidation import request_redraw
+        request_redraw()
     if job['pointer']['kind']=='analysis':
-        bounds=(job.get('plan') or {}).get('plan',{}).get('frame_range',[0,0]);progress=status['progress']
+        bounds = (job.get('plan') or {}).get('plan', {}).get('frame_range', (None, None))
+        completed, total = _analysis_counts(job)
         _statuses[(str(job['root']),status['source_id'])]=dict(state='complete' if state=='ready' else state,
             error=(status['error'] or {}).get('message'),start_frame=bounds[0],end_frame=bounds[1],
-            completed_in_requested_range=progress['completed'] if progress else bounds[1]-bounds[0]+1 if state=='ready' else 0)
+            completed_in_requested_range=total if state=='ready' else completed)
     if job['cancel'] and state=='accepted':
         _settled(job,'Native application cancelled; accepted result retained for explicit recovery.');return
     if job.get('discard') and state in ('accepted','ready','failed','cancelled'):
@@ -300,7 +342,7 @@ def _status(job,status):
         else:_accepted(job)
         return
     if state=='awaiting-decision':
-        job['phase']='awaiting-decision';return
+        job['phase']='awaiting-decision';job['next']=time.monotonic()+.5;return
     job['phase']='waiting';job['next']=time.monotonic()+.5
 
 def tick():
@@ -335,39 +377,53 @@ def tick():
             job['cancel']=False;_launch(job,'cancel',lambda:job['handle'].call('job-cancel'))
         elif job['phase'] in ('waiting','awaiting-decision') and time.monotonic()>=job['next']:
             _launch(job,'status',lambda:job['handle'].call('job-status'))
-        if _active is not job:return None
-        status=job['status'];progress=status.get('progress') if status else None
-        label=(status['phase'] if status and job['phase']=='waiting' else job['phase']).replace('-',' ')
-        if progress:label+=f" {progress['completed']}/{progress['total']}"
-        _messages[_key(job['scene'],job['pointer']['kind'])]=label
-        from . import vta_review_ui as ui
-        ui.vta_invalidation.request_redraw()
     except Exception as exc:
         if getattr(exc,'code',None)=='JOB_NOT_FOUND':
             _settled(job,'Job did not publish a durable preparation record. Start a new explicit request.');return None
-        _failure_feedback(job,str(exc))
+        _failure_feedback(job,str(exc),error=exc)
         _messages[_key(job['scene'],job['pointer']['kind'])]='Job needs explicit recovery; prior animation retained.'
         print('[VTA job]',job['handle'].job_id,str(exc),flush=True);_active=None
+        from .vta_invalidation import request_redraw
+        request_redraw()
     return .1 if _active is not None else None
+
+def _draw_job_progress(layout, job):
+    analysis = job['pointer']['kind'] == 'analysis'
+    if analysis:
+        completed, denominator = _analysis_counts(job)
+        total = job.get('analysis_total')
+    else:
+        counts = job.get('progress') or {}
+        completed = counts.get('completed', 0)
+        total = denominator = counts.get('total')
+    box = layout.box()
+    box.label(text='Analyzing candidates…' if analysis else 'Generating animation…', icon='TIME')
+    row = box.row(align=True)
+    row.label(text='Frames completed' if analysis else 'Pose requests completed')
+    counter = row.row(align=True)
+    counter.alignment = 'RIGHT'
+    counter.label(text=f'{completed} / {total}' if total is not None else str(completed))
+    box.progress(factor=completed / denominator if denominator else 0.0, type='BAR')
+    if analysis:
+        box.operator('blendcap.vta_analyze_stop', text='Cancel Analysis')
+    else:
+        if (job.get('status') or {}).get('state') == 'awaiting-decision':
+            box.operator('blendcap.vta_job_decide', text='Review Camera Calibration Update')
+        cancel = box.row()
+        cancel.enabled = job['phase'] != 'recording-native-application'
+        cancel.operator('blendcap.vta_job_control', text='Cancel Job').action = 'CANCEL'
+
 
 def draw(layout,context,kind):
     if getattr(context,'scene',None) is None:return
     if _pointer_error:layout.label(text='Job recovery metadata needs attention; new jobs disabled.',icon='ERROR')
     key=_key(context.scene,kind);message=_messages.get(key)
+    active = busy() and _active['scene'] is context.scene and _active['pointer']['kind'] == kind
+    if active:
+        _draw_job_progress(layout, _active)
+        return True
     if message:layout.label(text=message,icon='INFO')
-    if busy() and _active['scene'] is context.scene and _active['pointer']['kind']==kind:
-        status = _active.get('status') or {}
-        progress = status.get('progress') if _active.get('phase') == 'waiting' else None
-        if progress and progress['total'] > 0:
-            layout.progress(factor=min(1.0, progress['completed']/progress['total']), type='BAR',
-                text=f"{progress['completed']} / {progress['total']}")
-        else:
-            layout.label(text='Working… ' + _active['phase'].replace('-', ' '), icon='TIME')
-        if _active['phase']=='awaiting-decision':layout.operator('blendcap.vta_job_decide',text='Review Camera Calibration Update')
-        cancel=layout.row()
-        cancel.enabled=_active['phase']!='recording-native-application'
-        cancel.operator('blendcap.vta_job_control',text='Cancel Job').action='CANCEL'
-    elif key in _saved and not _saved[key].get('settled',False):
+    if key in _saved and not _saved[key].get('settled',False):
         row=layout.row(align=True)
         op=row.operator('blendcap.vta_job_control',text='Recover / Apply Job');op.action='RECOVER';op.kind=kind
         op=row.operator('blendcap.vta_job_control',text='Discard Job');op.action='DISCARD';op.kind=kind

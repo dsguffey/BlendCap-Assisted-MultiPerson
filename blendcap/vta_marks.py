@@ -13,6 +13,18 @@ def scope(context):
     if ui._location is None or ui._view is None:return None
     return (context.scene.as_pointer(),str(ui._location.companion_root),ui._view.source_id)
 
+
+def pending_timeline_frames(context, kind):
+    from . import vta_review_ui as ui
+
+    key = scope(context)
+    if key is None:
+        return ()
+    if kind == 'assign':
+        # The diamond shows intent. Assign Marked validates the evidence.
+        return tuple(row['frame'] for row in marks.items(key, kind))
+    return marks.frames(key, kind, ui._view.analysis_revision_id)
+
 def busy():return _busy
 
 def apply_marked(context,key,kind,items,character,confirmed=False,expected_checkpoint=None):
@@ -128,8 +140,12 @@ class BLENDCAP_OT_vta_clear_marks(bpy.types.Operator):
         return not _busy and bool(marks.items(key,'assign') or marks.items(key,'suppress'))
     def execute(self,context):
         if _busy:return {'CANCELLED'}
-        marks.clear(scope(context))
-        if context.area is not None:context.area.tag_redraw()
+        key = scope(context)
+        if key is None:
+            return {'CANCELLED'}
+        marks.clear(key)
+        from .vta_invalidation import request_redraw
+        request_redraw()
         return {'FINISHED'}
 
 class BLENDCAP_OT_vta_apply_marks(bpy.types.Operator):

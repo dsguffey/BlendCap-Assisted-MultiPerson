@@ -131,9 +131,8 @@ def build_overlay_region_candidates(view, selected_observation_id: str, view2d):
 def hit_test_overlay_candidates(candidates, point, *, enabled: bool = True):
     """Return a durable observation ID using the overlay overlap policy.
 
-    The smallest containing display box wins; equal-area boxes are ordered by
-    observation ID.  This is interaction policy only and never changes the
-    candidate inventory or its identity.
+    A nearby outline takes priority over interiors. Other ties use box area
+    and observation ID. The candidate inventory and identity stay unchanged.
     """
     hits = overlay_candidate_hits(candidates, point) if enabled else ()
     return hits[0] if hits else None
@@ -149,8 +148,9 @@ def overlay_candidate_hits(candidates, point):
         bottom, top = sorted((y1, y2))
         if left <= px <= right and bottom <= py <= top:
             area = (right - left) * (top - bottom)
-            hits.append((area, candidate.observation_id))
-    return tuple(item[1] for item in sorted(hits))
+            edge_distance = min(px - left, right - px, py - bottom, top - py)
+            hits.append((min(edge_distance, 3.0), area, candidate.observation_id))
+    return tuple(observation_id for _, _, observation_id in sorted(hits))
 
 
 class OverlapCycle:
@@ -159,7 +159,13 @@ class OverlapCycle:
         self.point = None
         self.index = -1
 
-    def select(self, candidates, point, identity):
+    def select(self, candidates, point, identity, *, labels=()):
+        px, py = point
+        for placement in reversed(labels):
+            left, bottom, right, top = placement.rect
+            if left <= px <= right and bottom <= py <= top:
+                self.key = None
+                return placement.observation_id
         hits = overlay_candidate_hits(candidates, point)
         # Include display transform/inventory: zoom, source and frame changes reset.
         key = (identity, tuple((c.observation_id, c.region_box) for c in candidates), hits)
@@ -276,6 +282,20 @@ def request_redraw() -> None:
         pass
 
 
+def preview_candidates_and_labels(view, selected, context):
+    import blf
+    from .vta_marks import overlay_labels
+
+    region = context.region
+    candidates = build_overlay_region_candidates(view, selected, region.view2d)
+    candidates = overlay_labels(candidates, context)
+    blf.size(0, 15)
+    labels = layout_overlay_labels(
+        candidates, lambda label: blf.dimensions(0, label), region.width, region.height
+    )
+    return candidates, labels
+
+
 def _draw() -> None:
     try:
         import bpy, blf, gpu
@@ -293,14 +313,8 @@ def _draw() -> None:
         if view is None or view.source_width is None or view.source_height is None:
             return
         shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-        candidates = build_overlay_region_candidates(view, selected, region.view2d)
-        from .vta_marks import overlay_labels
-        candidates = overlay_labels(candidates,bpy.context)
-        blf.size(0, 15)
-        label_rects = layout_overlay_labels(
-            candidates, lambda label: blf.dimensions(0, label), region.width, region.height
-        )
-        for item, placement in zip(candidates, label_rects):
+        candidates, label_rects = preview_candidates_and_labels(view, selected, bpy.context)
+        for item in candidates:
             x1, y1, x2, y2 = item.region_box
             color = provenance_color(item.provenance, label=True)
             batch = batch_for_shader(shader, 'LINE_STRIP', {"pos": ((x1,y1),(x2,y1),(x2,y2),(x1,y2),(x1,y1))})
@@ -317,6 +331,7 @@ def _draw() -> None:
                 outline = batch_for_shader(shader, 'LINE_STRIP', {"pos": (
                     (x1-2,y1-2),(x2+2,y1-2),(x2+2,y2+2),(x1-2,y2+2),(x1-2,y1-2))})
                 shader.uniform_float('color', (1.0, .75, .1, 1.0)); outline.draw(shader)
+        for item, placement in zip(candidates, label_rects):
             left, bottom, right, top = placement.rect
             plate = batch_for_shader(shader, 'TRIS', {"pos": (
                 (left,bottom),(right,bottom),(right,top),

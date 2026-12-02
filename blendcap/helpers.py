@@ -1504,22 +1504,12 @@ retarget_progress_state = {
 }
 
 
-def format_workspace_status(label, pct, status=""):
-    """Format the ASCII progress string painted into Blender's
-    bottom-left workspace status bar (`workspace.status_text_set`).
-
-    Single source of truth so every BlendCap subsystem (Capture, BVH,
-    Retarget, FK->IK) renders an identical corner widget — same bar
-    width, same fill chars, same trailing-status convention. Format:
-
-        BlendCap <Subsystem>  [████░░░░░░░░░░░░░░░░]  47%  <status>
-    """
+def format_workspace_status(label, pct):
+    """Keep the workspace status caption fixed while progress changes."""
     pct_i = int(max(0, min(100, pct)))
     filled = pct_i // 5
     bar = "█" * filled + "░" * (20 - filled)
-    if status:
-        return f"{label}  [{bar}]  {pct_i}%  {status}"
-    return f"{label}  [{bar}]  {pct_i}%"
+    return f"{label}  [{bar}]  {pct_i:3d}%"
 
 _ansi_re = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
 _progress_re = re.compile(r'\[PROGRESS (\d+)\]\s*(.*)')

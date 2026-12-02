@@ -1092,16 +1092,6 @@ def _analysis_locked(root: Path | None = None) -> bool:
     return state(active_root/'analysis/vta-analysis.lock') not in {'idle','stale'}
 
 
-def _analysis_percent(status: dict | None) -> float:
-    if not isinstance(status, dict):
-        return 0.0
-    first, last = status.get("start_frame"), status.get("end_frame")
-    completed = status.get("completed_in_requested_range")
-    if not all(type(value) is int for value in (first, last, completed)) or last < first:
-        return 0.0
-    return 100.0 * min(max(completed, 0), last - first + 1) / (last - first + 1)
-
-
 def _analysis_error_summary(detail: str) -> str:
     if "analysis status file" in detail.lower() or "vta-analysis-status.json" in detail.lower():
         return "Analysis failed: could not update its status file."
@@ -1436,7 +1426,6 @@ def _character_changed(self, _context):
     _selection.character_id = (
         "" if self.blendcap_vta_character == _NO_SELECTION else self.blendcap_vta_character
     )
-    _focus_character_candidate()
     sync_character_to_timeline(_context)
     vta_invalidation.request_redraw()
 
@@ -1469,12 +1458,12 @@ def select_overlay_candidate_at(context, point) -> bool:
         return False
     if not refresh(context) or _view is None:
         return False
-    regions = vta_overlay.build_overlay_region_candidates(
-        _view, _selection.observation_id, context.region.view2d
+    regions, labels = vta_overlay.preview_candidates_and_labels(
+        _view, _selection.observation_id, context
     )
     observation_id = _overlap_cycle.select(regions, point,
         (str(_location.companion_root), _view.source_id,
-         _view.analysis_revision_id, _view.source_frame))
+         _view.analysis_revision_id, _view.source_frame), labels=labels)
     if observation_id is None:
         return False
     selected = _selection.select_observation(_view, observation_id)
@@ -3142,7 +3131,9 @@ class VIEW3D_PT_blendcap_vta_analyze(_VtaReviewSubpanel, bpy.types.Panel):
         launch.enabled = not active and expected is not None
         launch.operator("blendcap.vta_analyze", text="Analyze Candidates", icon='VIEWZOOM')
         from . import vta_jobs_ui
-        vta_jobs_ui.draw(layout,context,'analysis')
+        if vta_jobs_ui.draw(layout, context, 'analysis'):
+            layout.label(text='Provider: offline SAM3 (CUDA)')
+            return
         if active:
             layout.label(text="Unavailable while candidate analysis is running.", icon='INFO')
         if _status_is_error and "Analysis environment unavailable" in _status:
@@ -3175,9 +3166,6 @@ class VIEW3D_PT_blendcap_vta_analyze(_VtaReviewSubpanel, bpy.types.Panel):
                 completed = status.get("completed_in_requested_range")
                 if isinstance(completed, int) and total > 0:
                     box.label(text=f"Current run: {completed} / {total} frames")
-                    bar = box.row()
-                    bar.enabled = False
-                    bar.prop(wm, "blendcap_vta_analysis_progress", text="Progress", slider=True)
             newly, reused = status.get("newly_analyzed"), status.get("skipped")
             if isinstance(newly, int) and isinstance(reused, int):
                 box.label(text=f"New this run: {newly}; reused cached: {reused}")
@@ -3592,9 +3580,6 @@ def register_properties() -> None:
         name="Start Blender Frame", default=0, min=0)
     bpy.types.WindowManager.blendcap_vta_analyze_end = bpy.props.IntProperty(
         name="End Blender Frame", default=0, min=0)
-    bpy.types.WindowManager.blendcap_vta_analysis_progress = bpy.props.FloatProperty(
-        name="Analyze Progress", default=0.0, min=0.0, max=100.0,
-        subtype='PERCENTAGE', description="Completed portion of the current Analyze range")
     bpy.types.WindowManager.blendcap_vta_error_details = bpy.props.BoolProperty(
         name="Error Details", default=False,
         description="Show the technical Analyze error and a copy button")
@@ -3693,7 +3678,6 @@ def unregister_properties() -> None:
     del bpy.types.WindowManager.blendcap_vta_analyze_scope
     del bpy.types.WindowManager.blendcap_vta_analyze_start
     del bpy.types.WindowManager.blendcap_vta_analyze_end
-    del bpy.types.WindowManager.blendcap_vta_analysis_progress
     del bpy.types.WindowManager.blendcap_vta_error_details
     del bpy.types.WindowManager.blendcap_vta_candidate
     from . import vta_management_selection as management

@@ -47,20 +47,19 @@ def _source_rig_has_recognized_face_bones(src_rig):
 
 
 def _draw_progress_bar(layout, pct, text, scale_y=1.4):
-    """Render a real Blender progress bar with text label inside.
-
-    Uses `layout.progress()` (Blender 4.0+). Falls back to a SORTTIME
-    label on older Blender so the panel never breaks. The bar widget is
-    far more visible than a plain text label — important for long bakes
-    so users can see at a glance that work is happening.
-    """
+    """Keep operation text above the bar and update only its value and fill."""
     factor = max(0.0, min(1.0, pct / 100.0))
+    heading = layout.row(align=True)
+    heading.label(text=text)
+    value = heading.row(align=True)
+    value.alignment = 'RIGHT'
+    value.label(text=f'{int(factor * 100)}%')
     row = layout.row()
     row.scale_y = scale_y
     try:
-        row.progress(factor=factor, type='BAR', text=text)
+        row.progress(factor=factor, type='BAR')
     except (AttributeError, TypeError):
-        row.label(text=text, icon='SORTTIME')
+        pass  # The heading and percentage already provide a text fallback.
 
 
 # ============================================================
@@ -181,10 +180,7 @@ def _draw_bvh_settings_section(layout, context, props, is_running, is_bvh_runnin
             box.operator("blendcap.cancel", icon='CANCEL',
                          text="Cancel BVH Export")
             pct = bvh_state.get('progress', 0.0)
-            status = bvh_state.get('status_text', '')
-            label = (f"{int(pct)}%  {status}" if status
-                     else f"Generating BVH... {int(pct)}%")
-            _draw_progress_bar(box, pct, label, scale_y=1.4)
+            _draw_progress_bar(box, pct, 'Exporting BVH…', scale_y=1.4)
         else:
             bvh_row = box.row()
             bvh_row.enabled = not is_running
@@ -194,21 +190,9 @@ def _draw_bvh_settings_section(layout, context, props, is_running, is_bvh_runnin
         _draw_bvh_post_processing(box, context, props)
 
         # --- BAKE SETTINGS TO BVH ---
-        # While a BVH job is running, swap the button for the same
-        # Cancel + progress bar pattern used by the Generate button.
-        # Blender greys the bake button via the operator's poll() when
-        # no BlendCap rig is the active object (so the button is
-        # visible-but-disabled in that idle case).
-        box.separator()
-        if is_bvh_running:
-            box.operator("blendcap.cancel", icon='CANCEL',
-                         text="Cancel BVH Export")
-            pct = bvh_state.get('progress', 0.0)
-            status = bvh_state.get('status_text', '')
-            label = (f"{int(pct)}%  {status}" if status
-                     else f"Baking BVH... {int(pct)}%")
-            _draw_progress_bar(box, pct, label, scale_y=1.4)
-        else:
+        # The active BVH job is already shown above the post-processing controls.
+        if not is_bvh_running:
+            box.separator()
             bake_row = box.row(align=True)
             bake_row.scale_y = 1.2
             bake_row.operator("blendcap.bake_camera_offset",
@@ -550,10 +534,7 @@ def _draw_retargeting_section(layout, context, props):
                                     icon='CANCEL', text="Cancel")
             phase = retarget_progress_state.get('phase', 'Working')
             pct = retarget_progress_state.get('progress', 0.0)
-            status = retarget_progress_state.get('status_text', '')
-            label = (f"{phase}: {int(pct)}%  {status}"
-                     if status else f"{phase}: {int(pct)}%")
-            _draw_progress_bar(col, pct, label, scale_y=1.4)
+            _draw_progress_bar(col, pct, phase, scale_y=1.4)
         else:
             apply_row = col.row()
             apply_row.scale_y = 1.4
@@ -968,10 +949,7 @@ def _draw_arkit_section(layout, box, props):
             cancel_row.operator("blendcap.cancel_arkit_apply",
                                 icon='CANCEL', text="Cancel")
             pct = min(95.0, arkit_state.get('progress', 0.0))
-            status = arkit_state.get('status_text', '')
-            label = (f"Applying ARKit: {int(pct)}%  {status}"
-                     if status else f"Applying ARKit: {int(pct)}%")
-            _draw_progress_bar(ark_col, pct, label, scale_y=1.2)
+            _draw_progress_bar(ark_col, pct, 'Applying ARKit…', scale_y=1.2)
         else:
             apply_ark_row = ark_col.row()
             apply_ark_row.scale_y = 1.2

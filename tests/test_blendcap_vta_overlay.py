@@ -2,6 +2,7 @@
 import unittest
 
 from blendcap.vta_overlay import (
+    OverlapCycle,
     OverlayRegionCandidate,
     bind_vse_preview_scene,
     build_overlay_candidates,
@@ -88,6 +89,29 @@ class OverlayTests(unittest.TestCase):
             self.region("small", (25, 25, 50, 50)),
         )
         self.assertEqual(hit_test_overlay_candidates(candidates, (30, 30)), "small")
+
+    def test_candidate_11_label_and_outline_win_over_yellow_interior(self):
+        candidates = (
+            OverlayRegionCandidate("yellow-id", "yellow", (0, 2, 350, 455), "yellow", False),
+            OverlayRegionCandidate("candidate-11-id", "Candidate 11", (36, 0, 426, 418), None, False),
+        )
+        labels = layout_overlay_labels(candidates, lambda _label: (84, 15), 600, 550)
+        left, bottom, right, top = labels[1].rect
+        label_point = ((left + right) / 2, (bottom + top) / 2)
+        cycle = OverlapCycle()
+        for _ in range(2):
+            self.assertEqual(cycle.select(candidates, label_point, "frame-19", labels=labels),
+                             "candidate-11-id")
+        self.assertEqual(cycle.select(candidates, (100, 417), "frame-19", labels=labels),
+                         "candidate-11-id")
+        self.assertEqual([cycle.select(candidates, (100, 300), "frame-19", labels=labels)
+                          for _ in range(3)], ["yellow-id", "candidate-11-id", "yellow-id"])
+
+    def test_label_can_be_selected_outside_all_candidate_boxes(self):
+        candidates = (self.region("candidate", (10, 20, 30, 40)),)
+        labels = layout_overlay_labels(candidates, lambda _label: (40, 15), 160, 120)
+        self.assertEqual(OverlapCycle().select(candidates, (20, 50), 1, labels=labels),
+                         "candidate")
 
     def test_equal_area_tie_and_reorder_use_observation_id(self):
         first = self.region("observation-b", (0, 0, 20, 20))

@@ -337,53 +337,57 @@ class BlenderAnalyzeUiTests(unittest.TestCase):
         layout.operator.assert_any_call("screen.userpref_show",
                                         text="Open BlendCap Preferences")
 
-    def test_analyze_panel_presents_visible_progress_and_inclusive_count(self):
+    def test_analyze_panel_keeps_one_progress_display_during_status_polls(self):
         ui = self.ui
-        layout = mock.Mock()
+        jobs = importlib.import_module(ui.__package__ + '.vta_jobs_ui')
         root = Path('C:/fixture')
         location = SimpleNamespace(companion_root=root, source_frame=0, blender_frame=1)
         wm = SimpleNamespace(blendcap_vta_analyze_scope='RANGE',
                              blendcap_vta_analyze_start=4,
-                             blendcap_vta_analyze_end=10,
-                             blendcap_vta_analysis_progress=57.0,
-                             blendcap_vta_error_details=False)
-        context = SimpleNamespace(window_manager=wm)
-        status = dict(state='running', start_frame=3, end_frame=9,
-                      current_frame=6, completed_in_requested_range=4,
-                      newly_analyzed=3, skipped=1, total_analyzed_frames=15,
-                      source_coverage=[0, 162])
-        with mock.patch.object(ui, '_location', location), \
-             mock.patch.object(ui, '_view', None), \
-             mock.patch.object(ui, '_backend', SimpleNamespace(
-                 source_coverage=lambda _location: (0, 162))), \
-             mock.patch.object(ui, '_analysis_locked', return_value=False), \
-             mock.patch.object(ui, '_analysis_status_for', return_value=status):
-            ui.VIEW3D_PT_blendcap_vta_analyze.draw(
-                SimpleNamespace(layout=layout), context)
-        texts = [call.kwargs['text'] for call in layout.box.return_value.label.call_args_list]
-        self.assertIn('Analyzing…', texts)
-        self.assertIn('Blender frames 4–10 (inclusive)', texts)
-        self.assertIn('Current run: 4 / 7 frames', texts)
-        self.assertIn('New this run: 3; reused cached: 1', texts)
-        self.assertIn('Total analyzed: 15 / 163 frames', texts)
-        self.assertIn('Most recent Blender frame: 7', texts)
-        layout.box.return_value.row.return_value.prop.assert_any_call(
-            wm, 'blendcap_vta_analysis_progress', text='Progress', slider=True)
-        layout.box.return_value.operator.assert_any_call(
-            'blendcap.vta_analyze_stop', text='Cancel Analysis')
+                             blendcap_vta_analyze_end=10)
+        context = SimpleNamespace(window_manager=wm, scene=bpy.context.scene)
+        job = dict(scene=context.scene, root=root, phase='prepare', analysis_total=7, cancel=False,
+                   pointer=dict(kind='analysis', project_id='p', source_id='s'))
+        status = dict(state='running', project_id='p', source_id='s', error=None,
+                      progress=dict(completed=2, total=5))
 
-    def test_progress_calculation_and_failure_details_disclosure(self):
+        def verify_display(completed):
+            layout = mock.Mock()
+            ui.VIEW3D_PT_blendcap_vta_analyze.draw(SimpleNamespace(layout=layout), context)
+            layout.box.assert_called_once()
+            box = layout.box.return_value
+            box.label.assert_called_once_with(text='Analyzing candidates…', icon='TIME')
+            row = box.row.return_value
+            row.label.assert_called_once_with(text='Frames completed')
+            row.row.return_value.label.assert_called_once_with(text=f'{completed} / 7')
+            box.progress.assert_called_once_with(factor=completed / 7, type='BAR')
+            box.operator.assert_called_once_with('blendcap.vta_analyze_stop', text='Cancel Analysis')
+
+        with mock.patch.object(ui, '_location', location), \
+             mock.patch.object(ui, 'cached_scene_source', return_value=None), \
+             mock.patch.object(ui, '_analysis_locked', return_value=True), \
+             mock.patch.object(ui, '_analysis_status_for') as legacy_status, \
+             mock.patch.object(ui.vta_invalidation, 'request_redraw') as redraw, \
+             mock.patch.object(jobs, '_statuses', {}), \
+             mock.patch.object(jobs, '_active', job):
+            verify_display(0)
+            jobs._status(job, status)
+            verify_display(4)
+            job['phase'] = 'status'
+            verify_display(4)
+            jobs._status(job, dict(status, progress=None))
+            verify_display(4)
+            jobs._status(job, status)
+            redraw.assert_called_once()
+            legacy_status.assert_not_called()
+
+    def test_analysis_failure_details_disclosure(self):
         ui = self.ui
-        self.assertEqual(ui._analysis_percent(dict(start_frame=11, end_frame=162,
-                                                    completed_in_requested_range=0)), 0.0)
-        self.assertEqual(ui._analysis_percent(dict(start_frame=11, end_frame=162,
-                                                    completed_in_requested_range=76)), 50.0)
         detail = "[WinError 5] Access denied: C:/fixture/vta-analysis-status.json"
         root = Path('C:/fixture')
         location = SimpleNamespace(companion_root=root, source_frame=0, blender_frame=1)
         wm = SimpleNamespace(blendcap_vta_analyze_scope='WHOLE',
-                             blendcap_vta_error_details=False,
-                             blendcap_vta_analysis_progress=0.0)
+                             blendcap_vta_error_details=False)
         status = dict(state='failed', error=detail, start_frame=11, end_frame=162,
                       completed_in_requested_range=0)
         layout = mock.Mock()

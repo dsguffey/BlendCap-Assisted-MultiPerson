@@ -22,6 +22,11 @@ class CandidateMarks:
         return tuple(sorted(self.scopes.get(scope, {}).get(kind, {}).values(),
                             key=lambda row: (row['frame'], row['observation_id'])))
 
+    def frames(self, scope, kind, analysis_revision_id):
+        """Return one timeline position per frame for the current analysis."""
+        return tuple(sorted({row['frame'] for row in self.items(scope, kind)
+                             if row['analysis_revision_id'] == analysis_revision_id}))
+
     def toggle(self, scope, kind, frame, observation_id, analysis_revision_id, cache_sha256):
         if kind not in ('assign', 'suppress'):
             raise ValueError('Unknown mark kind.')

@@ -678,6 +678,35 @@ def _clip_rows(gpu, region, metrics):
     return saved
 
 
+def _draw_pending_suppressions(context, metrics, shader, batch, frame_x=None):
+    """Keep pending suppressions in a shared lane because they have no Character."""
+    from .vta_marks import pending_timeline_frames
+
+    frames = pending_timeline_frames(context, 'suppress')
+    if not frames:
+        return
+    region = context.region
+    scale = metrics.ui_scale
+    radius = 4 * scale
+    y = region.height - 34 * scale
+    if y - radius < metrics.bottom_padding:
+        return
+    color = (1, .55, .47, 1)
+    if frame_x is None:
+        import blf
+        positions = (36 * scale,)
+        blf.size(0, 11 * scale)
+        blf.position(0, 50 * scale, y - radius, 0)
+        blf.color(0, *color)
+        blf.draw(0, 'Pending suppression')
+    else:
+        positions = (frame_x(frame) for frame in frames)
+    for x in positions:
+        if radius <= x <= region.width - radius:
+            _line(shader, batch, ((x - radius, y - radius), (x + radius, y + radius)), color)
+            _line(shader, batch, ((x - radius, y + radius), (x + radius, y - radius)), color)
+
+
 def _draw_channels():
     clipped = None
     try:
@@ -705,6 +734,7 @@ def _draw_channels():
         blf.size(0, metrics.font_size)
         blf.color(0, .75, .75, .75, 1)
         blf.draw(0, 'Characters')
+        _draw_pending_suppressions(context, metrics, shader, batch_for_shader)
         expanded = expanded_characters(context, view)
         clipped = _clip_rows(gpu, region, metrics)
         for channel in _rows(context, view, first, metrics):
@@ -753,6 +783,7 @@ def _draw_window():
     try:
         import gpu
         from gpu_extras.batch import batch_for_shader
+        from .vta_marks import pending_timeline_frames
         context = bpy.context
         if not _scope(context) or context.region.type != 'WINDOW':
             return
@@ -805,6 +836,11 @@ def _draw_window():
                                                clip=False)[0]
         frame_x = lambda frame: region.view2d.view_to_region(
             frame + offset, 0, clip=False)[0]
+        # Use the same target as Assign Marked in the Candidate Assignment panel.
+        assignment_target = _ui().current_character_id()
+        target_y = lanes.get(assignment_target)
+        pending_frames = (set(pending_timeline_frames(context, 'assign'))
+                          if target_y is not None else set())
         # Exact range inspection is transient; identity keys retain hit priority.
         selected_repair = _ui().selected_repair_range(context)
         for interval, x0, x1, y0, y1 in motion_interval_rects(
@@ -840,6 +876,8 @@ def _draw_window():
                   ((playhead, 0), (playhead, region.height)), (.38, .63, .95, 1))
         clipped = _clip_rows(gpu, region, metrics)
         for mark in view.derived:
+            if mark.character_id == assignment_target and mark.source_frame in pending_frames:
+                continue
             y = lanes.get(mark.character_id)
             if y is None:
                 continue
@@ -859,6 +897,8 @@ def _draw_window():
                     (x,y+key_radius),(x+key_radius,y),(x,y-key_radius),
                     (x,y+key_radius),(x,y-key_radius),(x-key_radius,y))}).draw(shader)
         for key in view.keys:
+            if key.character_id == assignment_target and key.source_frame in pending_frames:
+                continue
             y = lanes.get(key.character_id)
             if y is None:
                 continue
@@ -904,8 +944,17 @@ def _draw_window():
                           (x + radius, y + radius)), color)
                     _line(shader, batch_for_shader, ((x - radius, y + radius),
                           (x + radius, y - radius)), color)
+        if target_y is not None:
+            for frame in pending_frames:
+                x = frame_x(frame)
+                if key_radius <= x <= region.width - key_radius:
+                    _line(shader, batch_for_shader,
+                          ((x, target_y + key_radius), (x + key_radius, target_y),
+                           (x, target_y - key_radius), (x - key_radius, target_y),
+                           (x, target_y + key_radius)), (1, .78, .34, 1))
         gpu.state.scissor_set(*clipped)
         clipped = None
+        _draw_pending_suppressions(context, metrics, shader, batch_for_shader, frame_x)
         from .vta_timeline_markers import draw
         draw(context,scale,shader,batch_for_shader,_fill,_line)
         _draw_gesture(context, shader, batch_for_shader)

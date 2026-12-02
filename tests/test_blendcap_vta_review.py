@@ -688,7 +688,7 @@ class BlenderAssignOperatorTests(unittest.TestCase):
 
         region_candidate = self.panel_ui.vta_overlay.OverlayRegionCandidate('assigned', 'Candidate 1', (0, 0, 20, 20), 'red', False)
         self.panel_ui._overlap_cycle = self.panel_ui.vta_overlay.OverlapCycle()
-        with mock.patch.object(self.panel_ui.vta_overlay, "build_overlay_region_candidates", return_value=(region_candidate,)), \
+        with mock.patch.object(self.panel_ui.vta_overlay, "preview_candidates_and_labels", return_value=((region_candidate,), ())), \
              mock.patch.object(self.panel_ui, "role_for", return_value="preview"), \
              mock.patch.object(self.panel_ui, "_sync_properties", side_effect=sync):
             self.assertTrue(self.panel_ui.select_overlay_candidate_at(context, (10, 10)))
@@ -721,17 +721,19 @@ class BlenderAssignOperatorTests(unittest.TestCase):
         backend.apply_suppression.assert_not_called()
         self.assertIn('source changed', operator.report.call_args.args[1])
 
-    def test_sidebar_character_change_updates_shared_timeline_context(self):
+    def test_sidebar_character_change_updates_timeline_and_keeps_candidate(self):
         timeline = SimpleNamespace(characters=(
             SimpleNamespace(character_id="character-red"),
             SimpleNamespace(character_id="character-black"),
         ))
         wm = SimpleNamespace(blendcap_vta_character="character-black")
+        self.selection.observation_id = "picked-candidate"
         with mock.patch.object(self.panel_ui, "_timeline", timeline), \
              mock.patch.object(self.panel_ui.vta_invalidation, "request_redraw") as redraw:
             self.panel_ui._character_changed(wm, None)
             self.assertEqual(self.panel_ui._lane_scroll(), 1)
         self.assertEqual(self.selection.character_id, "character-black")
+        self.assertEqual(self.selection.observation_id, "picked-candidate")
         redraw.assert_called_once()
 
     def test_preview_unassigned_click_keeps_existing_character(self):
@@ -753,7 +755,7 @@ class BlenderAssignOperatorTests(unittest.TestCase):
 
         region_candidate = self.panel_ui.vta_overlay.OverlayRegionCandidate('observation-a', 'Candidate 1', (0, 0, 20, 20), None, False)
         self.panel_ui._overlap_cycle = self.panel_ui.vta_overlay.OverlapCycle()
-        with mock.patch.object(self.panel_ui.vta_overlay, "build_overlay_region_candidates", return_value=(region_candidate,)), \
+        with mock.patch.object(self.panel_ui.vta_overlay, "preview_candidates_and_labels", return_value=((region_candidate,), ())), \
              mock.patch.object(self.panel_ui, "role_for", return_value="preview"), \
              mock.patch.object(self.panel_ui, "_sync_properties", side_effect=sync):
             self.assertTrue(self.panel_ui.select_overlay_candidate_at(context, (10, 10)))

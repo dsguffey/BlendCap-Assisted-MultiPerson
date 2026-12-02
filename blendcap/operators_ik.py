@@ -1057,7 +1057,7 @@ class BLENDCAP_OT_convert_fk_to_ik(bpy.types.Operator):
         retarget_progress_state['frames_done'] = self._frames_done
         try:
             bpy.context.workspace.status_text_set(
-                format_workspace_status("BlendCap FK → IK", pct, status))
+                format_workspace_status("BlendCap FK → IK", pct))
         except Exception:
             pass
         try:

@@ -801,7 +801,7 @@ class BLENDCAP_OT_vta_retarget(bpy.types.Operator):
             self.source_name = settings.source.name if settings.source else ''
             self.target_name = settings.target.name if settings.target else ''
             self.target_profile = settings.target_profile
-        _running=self;self._stream=self._run(context)
+        _running=self;self._stream=self._run(context);self._reported_frame=None
         if bpy.app.background:
             try:
                 for _ in self._stream:pass
@@ -818,8 +818,14 @@ class BLENDCAP_OT_vta_retarget(bpy.types.Operator):
         if event.type=='ESC':self._finish(context);self.report({'INFO'},'Retarget cancelled; target animation unchanged.');return {'CANCELLED'}
         if event.type!='TIMER':return {'RUNNING_MODAL'}
         try:
+            current = self._reported_frame
             for _ in range(4):
-                phase,frame=next(self._stream);context.workspace.status_text_set('MoCap Retarget: '+phase+' '+str(frame if frame is not None else 'keys')+' — Esc cancels')
+                _, frame = next(self._stream)
+                if frame is not None:
+                    current = frame
+            if current != self._reported_frame:
+                self._reported_frame = current
+                context.workspace.status_text_set(f'MoCap Retarget · Frame {current} · Esc cancels')
         except StopIteration:self._finish(context);return {'FINISHED'}
         except Exception as exc:self._finish(context);self.report({'ERROR'},str(exc));return {'CANCELLED'}
         return {'RUNNING_MODAL'}

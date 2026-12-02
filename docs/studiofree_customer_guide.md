@@ -117,6 +117,12 @@ intentional sparse edits. Regenerate a selected **Frame Range** only when the
 source decisions or motion genuinely need recomputation. Difficult occlusions
 may need direct manual correction.
 
+**Generate Animation** fills a gap when the same Character has a trustworthy
+reconstructed pose on both sides within the generated range. Leading and
+trailing gaps and explicit visibility decisions stay in effect. **Freeze** and
+**Interpolate** repairs take precedence in their assigned ranges. The Dope
+Sheet still shows the original tracking and review evidence.
+
 **Fixed Depth** is the default. Optional **Automatic Depth** is available in
 advanced camera controls, but accurate moving-camera depth recovery is not a
 1.0 promise. For manual camera-axis placement, select a generated Character

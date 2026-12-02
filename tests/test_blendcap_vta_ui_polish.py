@@ -155,14 +155,44 @@ class UiPolishTests(unittest.TestCase):
             def operator(self,*a,**kw):calls.append(dict(operator=a[0],**kw));return NS()
             def progress(self,**kw):calls.append(kw)
             def row(self,**kw):return self
-        job=dict(scene=bpy.context.scene,pointer=dict(kind='analysis'),phase='waiting',status=dict(progress=dict(completed=3,total=10)))
+            def box(self):return self
+        job=dict(scene=bpy.context.scene,pointer=dict(kind='generation'),phase='waiting',progress=dict(completed=3,total=10))
         with mock.patch.object(module,'_active',job),mock.patch.object(module,'_messages',{}):
-            module.draw(Layout(),bpy.context,'analysis')
+            module.draw(Layout(),bpy.context,'generation')
+            waiting = calls.copy();calls.clear()
+            for phase in ('status', 'accepting', 'validating-native-output'):
+                job['phase'] = phase
+                module.draw(Layout(),bpy.context,'generation')
+                self.assertEqual(calls, waiting)
+                calls.clear()
+            calls.extend(waiting)
         self.assertEqual(next(row for row in calls if 'factor' in row)['factor'],.3)
-        key=module._key(bpy.context.scene,'analysis');calls.clear()
+        key=module._key(bpy.context.scene,'generation');calls.clear()
         with mock.patch.object(module,'_active',None),mock.patch.object(module,'_messages',{}),mock.patch.object(module,'_saved',{key:dict(settled=True)}):
-            module.draw(Layout(),bpy.context,'analysis')
+            module.draw(Layout(),bpy.context,'generation')
         self.assertFalse(any(row.get('operator')=='blendcap.vta_job_control' for row in calls))
+
+    def test_generation_failure_links_to_host_diagnostics_with_provider_fallback(self):
+        module=importlib.import_module(self.addon.__name__+'.blendcap.vta_jobs_ui')
+        ui=importlib.import_module(self.addon.__name__+'.blendcap.vta_review_ui')
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path).resolve()
+            job_id = 'a' * 32
+            folder = root/'.vta-engine/jobs'/job_id
+            folder.mkdir(parents=True)
+            provider = folder/'provider.log'
+            provider.write_text('completed inference', encoding='utf-8')
+            job = dict(root=root, scene=bpy.context.scene, pointer=dict(kind='generation'),
+                       handle=NS(job_id=job_id), phase='accepting')
+            with mock.patch.object(ui, 'set_operation_feedback') as feedback:
+                module._failure_feedback(job, 'invalid provenance')
+                log = feedback.call_args.kwargs['log']
+                self.assertEqual(log.parent, folder)
+                self.assertIn('invalid provenance', log.read_text(encoding='utf-8'))
+                self.assertIn('provider.log', log.read_text(encoding='utf-8'))
+                with mock.patch.object(Path, 'open', side_effect=PermissionError):
+                    module._failure_feedback(job, 'could not write host log')
+                self.assertEqual(feedback.call_args.kwargs['log'], provider)
     def test_suppression_preserves_source_alignment_guard_for_assigned_characters(self):
         module=importlib.import_module(self.addon.__name__+'.blendcap.vta_marks')
         ui=importlib.import_module(self.addon.__name__+'.blendcap.vta_review_ui')

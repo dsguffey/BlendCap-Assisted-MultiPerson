@@ -186,8 +186,7 @@ def monitor_bvh_timer():
         # Mirror monitor_progress_timer: paint the workspace status bar
         # and redraw the panel so the in-panel progress bar ticks.
         pct = bvh_state.get('progress', 0.0)
-        status = bvh_state.get('status_text', '')
-        txt = format_workspace_status("BlendCap BVH", pct, status)
+        txt = format_workspace_status("BlendCap BVH", pct)
         try:
             for win in bpy.context.window_manager.windows:
                 if win.workspace:

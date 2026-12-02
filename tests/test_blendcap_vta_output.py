@@ -345,6 +345,26 @@ class BlenderOutputTests(unittest.TestCase):
         bpy.context.scene.frame_set(3)
         self.assertFalse(obj.hide_render)
 
+    def test_automatic_gap_import_keys_rotation_root_and_visibility(self):
+        obj = self.rig('automatic-gap', [22, 26])
+        schedule = [{'frame': 21, 'state': 'unavailable', 'pose_source_frame': None},
+                    {'frame': 22, 'state': 'reconstructed', 'pose_source_frame': 22}]
+        schedule.extend(dict(frame=frame, state='interpolated', interpolation='automatic',
+                             pose_source_frame=None, left_pose_frame=22, right_pose_frame=26,
+                             weight=(frame - 22) / 4) for frame in range(23, 26))
+        schedule.extend([{'frame': 26, 'state': 'reconstructed', 'pose_source_frame': 26},
+                         {'frame': 27, 'state': 'unavailable', 'pose_source_frame': None}])
+        self.output.retime_reviewed_action(obj, [22, 26], schedule, 1,
+                                           repair_math=self.output._NATIVE_REPAIR_MATH)
+        for frame, hidden in ((22, True), (25, False), (28, True)):
+            bpy.context.scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            self.assertEqual(obj.hide_render, hidden)
+            self.assertEqual(obj.hide_viewport, hidden)
+            if frame == 25:
+                self.assertAlmostEqual(obj.pose.bones['Root'].location.x, 1.)
+                self.assertAlmostEqual(obj.pose.bones['Hips'].rotation_euler.y, .15)
+
     def test_import_update_replaces_only_owned_current_scene_and_preserves_selection(self):
         import hashlib
         import json
