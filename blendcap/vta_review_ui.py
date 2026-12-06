@@ -3359,7 +3359,8 @@ class VIEW3D_PT_blendcap_vta_animation(_VtaReviewSubpanel, bpy.types.Panel):
         controls.operator('blendcap.vta_generate_animation', text='Generate Animation').action = 'RANGE'
         self.layout.label(text='Reviewed Characters only; Freeze / Interpolate repair rejected poses.')
         if any(o.get('vta_output_stale') for o in context.scene.objects):
-            self.layout.label(text='Review changed since generation. Generate the affected range to update it.', icon='INFO')
+            self.layout.label(text='Project review changed since generation.', icon='INFO')
+            self.layout.label(text='Run Generate Animation for affected frames.')
         feedback = _operation_feedback.get(_feedback_key('animation', context))
         if _generation_status and feedback is None:
             self.layout.label(text=_generation_status, icon='TIME' if _reconstruction_process is not None else 'INFO')

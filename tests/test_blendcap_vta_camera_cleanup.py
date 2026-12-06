@@ -161,33 +161,32 @@ class CameraCleanupTests(unittest.TestCase):
         solve['skipped']=[dict(frame=i,reason='Unsupported test background') for i in indices]
         solve['sha256']=self.core.digest({k:v for k,v in solve.items() if k!='sha256'})
 
-    def test_partial_cleanup_preserves_skipped_values_and_restores_exactly(self):
+    def test_partial_cleanup_bridges_unobserved_frames_and_restores_exactly(self):
         solve,truth=self.solve()
-        # Missing frame 3 remains missing. Its interpolated evaluation may change
-        # as neighboring anchors change; only existing skipped anchors are exact.
+        # Correction bridges the existing frame 4 key without adding frame 3.
         curves=self.cleanup.root_curves(self.obj.animation_data.action)
         for fc in curves:
             for point in list(fc.keyframe_points):
                 if point.co.x==3:fc.keyframe_points.remove(point)
-        before={(fc.data_path,fc.array_index):[fc.evaluate(f) for f in (3,4)] for fc in curves}
         source=self.cleanup.action_signature(self.obj.animation_data.action,root_only=True)
         other=self.cleanup.action_signature(self.other.animation_data.action)
         limbs=self.nonroot(self.obj)
         self.skip(solve,[2,3])
         self.cleanup.apply_solve(self.scene,self.obj,solve,self.core)
         for fc in self.cleanup.root_curves(self.obj.animation_data.action):
-            self.assertEqual(fc.evaluate(4),before[fc.data_path,fc.array_index][1])
             self.assertNotIn(3,{p.co.x for p in fc.keyframe_points})
         for frame in (2,5,6):
             self.scene.frame_set(frame);self.obj.hide_viewport=False;bpy.context.view_layer.update()
             actual=self.root.matrix
             self.assertLess(max(abs(a-b) for ar,br in zip(actual,truth[frame]) for a,b in zip(ar,br)),2e-5)
+        self.scene.frame_set(4);self.obj.hide_viewport=False;bpy.context.view_layer.update()
+        self.assertLess(max(abs(a-b) for ar,br in zip(self.root.matrix,truth[4]) for a,b in zip(ar,br)),.002)
         self.assertEqual(self.nonroot(self.obj),limbs)
         self.assertEqual(self.cleanup.action_signature(self.other.animation_data.action),other)
         with mock.patch.object(self.cleanup,'_finish_feedback') as feedback:
             self.cleanup.completion_feedback(self.scene,self.obj,solve)
             self.assertIn('skipped 2',feedback.call_args.args[0])
-            self.assertIn('may jump',feedback.call_args.args[1])
+            self.assertIn('surrounding supported orientations',feedback.call_args.args[1])
             self.assertNotIn('error',feedback.call_args.kwargs)
         self.cleanup.restore_source(self.obj)
         self.assertEqual(self.cleanup.action_signature(self.obj.animation_data.action,root_only=True),source)
@@ -243,7 +242,7 @@ class CameraCleanupTests(unittest.TestCase):
         with mock.patch.object(self.cleanup,'_finish_feedback') as feedback:
             self.cleanup.completion_feedback(self.scene,self.obj,solve)
             self.assertIn('5 roll-only',feedback.call_args.args[0])
-            self.assertIn('Pan/tilt were not corrected',feedback.call_args.args[1])
+            self.assertIn('Pan and tilt use the fallback',feedback.call_args.args[1])
         self.cleanup.restore_source(self.obj)
         self.assertEqual(self.cleanup.action_signature(self.obj.animation_data.action,root_only=True),signature)
 
@@ -262,7 +261,7 @@ class CameraCleanupTests(unittest.TestCase):
                 mock.patch.object(self.cleanup,'completion_feedback') as feedback:
             operator=NS(action='REMOVE',_confirmed_objects=(self.obj,),report=mock.Mock())
             self.assertEqual(self.cleanup.BLENDCAP_OT_vta_camera_cleanup.execute(operator,context),{'FINISHED'})
-            feedback.assert_called_once_with(self.scene,self.obj,solve,None)
+            feedback.assert_called_once_with(self.scene,self.obj,solve,None,objects=(self.obj,))
         self.cleanup.restore_source(self.obj)
         directory=self.fixture.root/'rotation-partial';directory.mkdir()
         (directory/'solve.json').write_text(json.dumps(solve))
@@ -275,7 +274,7 @@ class CameraCleanupTests(unittest.TestCase):
                 mock.patch.object(self.cleanup,'targets',return_value=((self.obj,),None)), \
                 mock.patch.object(self.cleanup,'completion_feedback') as feedback:
             self.cleanup.poll_job()
-            feedback.assert_called_once_with(self.scene,self.obj,solve,log)
+            feedback.assert_called_once_with(self.scene,self.obj,solve,log,objects=(self.obj,))
         self.assertTrue(self.obj.get(self.cleanup.FINAL))
 
     def test_no_translation_compensation_identity_track(self):
@@ -376,20 +375,27 @@ class CameraCleanupTests(unittest.TestCase):
         self.cleanup.restore_source(self.other)
         self.assertEqual(self.cleanup.action_signature(self.other.animation_data.action),before[self.other])
 
-    def test_batch_problem_character_does_not_block_other(self):
-        solve,_=self.solve();before=self.cleanup.action_signature(self.obj.animation_data.action)
+    def test_batch_apply_failure_rolls_back_earlier_character(self):
+        solve,_=self.solve()
+        originals={obj:obj.animation_data.action for obj in (self.obj,self.other)}
+        actions=set(bpy.data.actions)
+        tracks=self.scene.get(self.cleanup.TRACKS)
         apply=self.cleanup.apply_solve
         def partial(scene,obj,*args):
-            if obj==self.obj:raise ValueError('unsupported rig')
+            if obj==self.other:raise ValueError('unsupported rig')
             return apply(scene,obj,*args)
-        with mock.patch.object(self.cleanup,'apply_solve',side_effect=partial),mock.patch.object(self.cleanup,'_finish_feedback') as feedback:
-            self.assertTrue(self.cleanup.apply_selection(self.scene,(self.obj,self.other),solve,self.core))
-        self.assertIn(self.obj.name,feedback.call_args.args[1])
-        self.assertEqual(self.cleanup.action_signature(self.obj.animation_data.action),before)
-        self.assertFalse(self.obj.get(self.cleanup.FINAL));self.assertTrue(self.other.get(self.cleanup.FINAL))
-        self.cleanup.restore_source(self.other)
+        with mock.patch.object(self.cleanup,'apply_solve',side_effect=partial):
+            with self.assertRaisesRegex(ValueError,'unsupported rig') as error:
+                self.cleanup.apply_selection(self.scene,(self.obj,self.other),solve,self.core)
+        self.assertIn(self.other.name,str(error.exception))
+        for obj,action in originals.items():
+            self.assertEqual(obj.animation_data.action,action)
+            self.assertFalse(obj.get(self.cleanup.FINAL))
+            self.assertFalse(obj.get(self.cleanup.BACKUP))
+        self.assertEqual(self.scene.get(self.cleanup.TRACKS),tracks)
+        self.assertEqual(set(bpy.data.actions),actions)
 
-    def test_batch_preflight_union_range_single_scene_and_problem_isolation(self):
+    def test_batch_preflight_union_range_and_rejects_any_problem(self):
         solve,_=self.solve();request=solve['request']
         def prepared(ctx,obj):
             return obj,None,None,self.core,{**request,'range':[0,5 if obj==self.obj else 7]},'revision'
@@ -400,8 +406,9 @@ class CameraCleanupTests(unittest.TestCase):
             if obj==self.obj:raise ValueError('stale')
             return prepared(ctx,obj)
         with mock.patch.object(self.cleanup,'prepare',side_effect=failing):
-            objects,_,_,_,_,_,issues=self.cleanup.prepare_selection(None,(self.obj,self.other))
-        self.assertEqual(objects,(self.other,));self.assertEqual(issues,[(self.obj.name,'stale')])
+            with self.assertRaisesRegex(ValueError,'stale') as error:
+                self.cleanup.prepare_selection(None,(self.obj,self.other))
+        self.assertIn(self.obj.name,str(error.exception))
 
     def test_batch_operator_uses_all_confirmed_targets_and_cached_solve(self):
         solve,_=self.solve();objects=(self.obj,self.other)

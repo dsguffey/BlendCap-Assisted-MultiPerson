@@ -50,10 +50,10 @@ class CleanupAvailabilityTests(unittest.TestCase):
                 self.assertTrue(self.cleanup.availability(self.context)[0])
                 self.assertTrue(self.cleanup.BLENDCAP_OT_vta_camera_cleanup.poll(self.context))
 
-    def test_stale_finalized_or_missing_rigs_disable_and_restore_is_independent(self):
+    def test_review_edits_do_not_block_cleanup_but_finalized_or_missing_rigs_do(self):
         self.selection((self.a['vta_character_id'],))
         c=self.cleanup
-        self.a['vta_output_stale']=True;self.assertFalse(c.availability(self.context)[0]);self.a['vta_output_stale']=False
+        self.a['vta_output_stale']=True;self.assertTrue(c.availability(self.context)[0])
         with mock.patch.object(c,'observed_output_mode',return_value='EVERY'):
             self.assertFalse(c.availability(self.context)[0])
         self.a[c.FINAL]=json.dumps(dict(version=1,original_root_sha256=c.action_signature(self.a.animation_data.action,root_only=True)))
@@ -63,10 +63,10 @@ class CleanupAvailabilityTests(unittest.TestCase):
         with mock.patch.object(self.ui,'tracking_character_ids',return_value=('not-generated',)):
             self.assertFalse(c.availability(self.context)[0])
 
-    def test_one_valid_among_ineligible_or_not_generated_is_enabled(self):
+    def test_one_missing_rig_blocks_entire_removal(self):
         self.a['vta_output_stale']=True
         self.selection((self.a['vta_character_id'],self.b['vta_character_id'],'not-generated'))
-        self.assertTrue(self.cleanup.availability(self.context)[0])
+        self.assertFalse(self.cleanup.availability(self.context)[0])
 
     def test_full_preflight_refuses_before_worker(self):
         self.selection((self.a['vta_character_id'],))

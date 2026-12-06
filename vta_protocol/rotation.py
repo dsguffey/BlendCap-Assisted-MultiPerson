@@ -3,7 +3,7 @@ import hashlib
 import json
 import math
 
-ALGORITHM = 'masked-background-rotation-v4-analysis-skips'
+ALGORITHM = 'masked-background-rotation-v5-focal-scale'
 
 
 def digest(value):

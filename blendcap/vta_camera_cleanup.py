@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import subprocess
+import textwrap
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -91,7 +92,9 @@ def targets(context, info=None, *, allow_partial=False):
             and o.get('vta_source_id') == info[1]['source_id']]
         if len(owners) != 1:
             if allow_partial:continue
-            raise ValueError('Generate exactly one owned rig for each selected Character first.')
+            character = next((row.display_name for row in getattr(ui._view,'characters',())
+                              if row.character_id==identity),identity)
+            raise ValueError(f'{character}: Generate exactly one MoCap rig first.')
         result.append(owners[0])
     if not result:raise ValueError('Generate animation for at least one selected Character first.')
     return tuple(result),info
@@ -105,7 +108,7 @@ def availability(context,action='REMOVE'):
     """
     from . import vta_review_ui as ui
     if not ui._source_actions_available(context):return False,'Load a configured MoCap Scene; wait for any running operation.'
-    try:objects,info=targets(context,allow_partial=True)
+    try:objects,info=targets(context,allow_partial=action=='RESTORE')
     except (ValueError,ui.VtaReviewUiError) as exc:return False,str(exc)
     cameras=[o for o in context.scene.objects if o.type=='CAMERA' and o.get('vta_project_id')==info[0]
         and o.get('vta_source_id')==info[1]['source_id']]
@@ -122,7 +125,6 @@ def availability(context,action='REMOVE'):
                     raise ValueError('Source-alignment recovery metadata is unavailable.')
             else:
                 if obj.get(FINAL):raise ValueError('Restore Source Alignment before another cleanup.')
-                if obj.get('vta_output_stale'):raise ValueError('Generate current reviewed animation before cleanup.')
                 if observed_output_mode(obj)!='FIRST':
                     raise ValueError('Cleanup needs Sample first frame animation; refresh or generate it first.')
                 if len(cameras)!=1:raise ValueError('Exactly one calibrated source camera is required.')
@@ -130,9 +132,9 @@ def availability(context,action='REMOVE'):
                 if not stamp or stamp=='legacy-per-frame-intrinsics' or cameras[0].data.get('vta_reconstruction_fingerprint')!=stamp:
                     raise ValueError('Generate compatible current camera-calibrated animation first.')
             validate_rig(obj,require_aligned_keys=action!='RESTORE')
-            return True,''
-        except (ValueError,AttributeError) as exc:reasons.append(str(exc))
-    return False,next(iter(reasons),'Select an eligible generated Character.')
+            if action=='RESTORE':return True,''
+        except (ValueError,AttributeError) as exc:reasons.append(f'{obj.name}: {exc}')
+    return (False,'\n'.join(reasons)) if reasons else (True,'')
 
 
 def target(context, info=None):
@@ -168,6 +170,32 @@ def validate_rig(obj,*,require_aligned_keys=True):
     return root,curves,(int(min(frames)),int(max(frames)))
 
 
+def correction_rotations(solve, rotations):
+    """Carry one shared orientation through gaps in the background evidence."""
+    observed = solve['components']
+    matrices = [Matrix(r.tolist()) for r in rotations]
+    anchors = [0]+[i for i,row in enumerate(observed[1:],1) if row['accepted']['pan']]
+    result = [matrices[0]]
+    left = 0
+    for i in range(1,len(matrices)):
+        if left+1 < len(anchors) and anchors[left+1] == i:
+            left += 1
+            result.append(matrices[i])
+            continue
+        if left+1 < len(anchors):
+            start,end = anchors[left],anchors[left+1]
+            fraction = (i-start)/(end-start)
+            base = matrices[start].to_quaternion().slerp(matrices[end].to_quaternion(),fraction).to_matrix()
+        else:
+            base = result[-1]
+        if observed[i]['accepted']['roll']:
+            old = math.atan2(base[1][0],base[0][0])
+            new = math.atan2(matrices[i][1][0],matrices[i][0][0])
+            base = Matrix.Rotation(new-old,3,'Z') @ base
+        result.append(base)
+    return result
+
+
 def apply_solve(scene, obj, solve, core):
     """Stage an Action; commit root-only bake, recovery pointer and solve together."""
     if obj.get(FINAL):
@@ -189,6 +217,7 @@ def apply_solve(scene, obj, solve, core):
     if not any(solve['rotations'][frame-offset-request['range'][0]] is not None
                and frame-offset > request['range'][0] for frame in key_frames):
         return None
+    correction_matrices = correction_rotations(solve,rotations)
     old = obj.animation_data.action
     result = old.copy()
     original_slot = obj.animation_data.action_slot
@@ -206,16 +235,14 @@ def apply_solve(scene, obj, solve, core):
     try:
         for frame in key_frames:
             index = frame-offset-request['range'][0]
-            if index == 0 or solve['rotations'][index] is None:
-                # Preserve source channels verbatim, including raw Euler/quaternion
-                # values; never decompose or normalize a skipped frame.
+            if index == 0:
                 continue
             location = Vector([curves[ROOT+'location',i].evaluate(frame) for i in range(3)])
             raw = [curves[ROOT+rotation_field,i].evaluate(frame) for i in range(size)]
             q = Quaternion(raw) if size == 4 else Euler(raw,root.rotation_mode).to_quaternion()
             scale = Vector([scale_curves[ROOT+'scale',i].evaluate(frame)
                             if (ROOT+'scale',i) in scale_curves else root.scale[i] for i in range(3)])
-            r = Matrix(rotations[index].tolist())
+            r = correction_matrices[index]
             correction = (basis @ r.transposed() @ basis.inverted()).to_4x4()
             matrix = root_matrix.inverted() @ correction @ root_matrix @ Matrix.LocRotScale(location,q,scale)
             loc,rot,new_scale = matrix.decompose()
@@ -249,7 +276,8 @@ def apply_solve(scene, obj, solve, core):
         metadata = dict(version=1,solve_sha256=solve['sha256'],scene_id=request['scene_id'],
             character_id=obj.get('vta_character_id'),
             original_root_sha256=action_signature(old,root_only=True),
-            corrected_frames=len(values),skipped_frames=[row['frame']+offset for row in solve['skipped']
+            corrected_frames=sum(solve['rotations'][frame-offset-request['range'][0]] is not None
+                for frame,_,_ in values),skipped_frames=[row['frame']+offset for row in solve['skipped']
                 if first <= row['frame']+offset <= last])
         metadata['component_review']=[dict(frame=row['frame']+offset,source_frame=row['frame'],
             uncorrected=[name for name,passed in row['accepted'].items() if not passed])
@@ -323,8 +351,6 @@ def prepare(context, obj=None):
         raise ValueError('This rig is shared with another Scene. Cleanup requires an independent MoCap rig.')
     if obj.get(FINAL):
         raise ValueError('Character already finalized; Restore Source Alignment first.')
-    if obj.get('vta_output_stale'):
-        raise ValueError('Generate the current reviewed animation before camera cleanup.')
     _,_,bounds = validate_rig(obj)
     backend = ui._engine_client(context)
     if not context.scene.get(SCENE_ID):context.scene[SCENE_ID]=uuid4().hex
@@ -368,7 +394,7 @@ def prepare_selection(context,objects):
     for obj in objects:
         try:ready.append(prepare(context,obj))
         except Exception as exc:issues.append((obj.name,str(exc)))
-    if not ready:raise ValueError('\n'.join(name+': '+reason for name,reason in issues))
+    if issues:raise ValueError('\n'.join(name+': '+reason for name,reason in issues))
     _,info,backend,core,request,revision=ready[0]
     request={**request,'range':list(request['range'])}
     for _,_,_,_,other,_ in ready[1:]:
@@ -379,31 +405,44 @@ def prepare_selection(context,objects):
 
 
 def apply_selection(scene,objects,solve,core,issues=(),log=None):
-    """Independent rig transactions: a refusal never prevents another rig."""
-    issues=list(issues);done=[]
+    """Publish one shared correction, or restore every Action and solve pointer."""
+    if issues:
+        raise ValueError('\n'.join(f'{name}: {reason}' for name,reason in issues))
+    snapshots=[]
     for obj in objects:
         try:
-            apply_solve(scene,obj,solve,core)
-            done.append(obj)
-        except Exception as exc:issues.append((obj.name,str(exc)))
-    scene.frame_set(scene.frame_current)
-    if len(done)==1 and not issues:
-        completion_feedback(scene,done[0],solve,log)
-    else:
-        details=[]
-        for obj in done:
-            metadata=json.loads(obj.get(FINAL,'null'))
-            details.append(obj.name+': '+(f"{metadata['corrected_frames']} corrected; "
-                f"{len(metadata['component_review'])} frames need component review. Restore Source Alignment before MoCap work."
-                if metadata else 'No reliable frames; unchanged.'))
-            if metadata:
-                details.extend(f"  Blender {row['frame']} / source {row['source_frame']}: uncorrected "
-                    +', '.join(row['uncorrected']) for row in metadata['component_review'])
-        details.extend(name+': unchanged: '+reason for name,reason in issues)
-        _finish_feedback(f'Camera cleanup: {sum(bool(o.get(FINAL)) for o in done)} Characters finalized; '
-            f'{len(issues)} not processed. Review per-Character uncertain frames.',
-            '\n'.join(details),error=not done,log=log,scene=scene)
-    return bool(done)
+            if obj.get(FINAL) or obj.get(BACKUP):
+                raise ValueError('Restore Source Alignment before another cleanup.')
+            validate_rig(obj)
+        except (ValueError,AttributeError) as exc:
+            raise ValueError(f'{obj.name}: {exc}') from exc
+        snapshots.append((obj,obj.animation_data.action,obj.animation_data.action_slot))
+    tracks_before=scene.get(TRACKS)
+    changed=[]
+    try:
+        for obj,action,slot in snapshots:
+            try:
+                cleaned=apply_solve(scene,obj,solve,core)
+                if cleaned is None and len(snapshots)>1:
+                    raise ValueError('No reliable camera correction overlaps the animation.')
+            except Exception as exc:
+                raise ValueError(f'{obj.name}: {exc}') from exc
+            if cleaned is not None:
+                changed.append((obj,action,slot,cleaned))
+        scene.frame_set(scene.frame_current)
+    except Exception:
+        for obj,action,slot,cleaned in reversed(changed):
+            obj.animation_data.action=action
+            obj.animation_data.action_slot=slot
+            obj.pop(BACKUP,None)
+            obj.pop(FINAL,None)
+            if cleaned.users==0:bpy.data.actions.remove(cleaned)
+        if tracks_before is None:scene.pop(TRACKS,None)
+        else:scene[TRACKS]=tracks_before
+        scene.frame_set(scene.frame_current)
+        raise
+    completion_feedback(scene,objects[0],solve,log,objects=objects)
+    return True
 
 
 def _finish_feedback(message,details='',error=False,log=None,scene=None):
@@ -419,9 +458,10 @@ def _finish_feedback(message,details='',error=False,log=None,scene=None):
     vta_invalidation.request_redraw()
 
 
-def completion_feedback(scene,obj,solve,log=None):
+def completion_feedback(scene,obj,solve,log=None,*,objects=()):
     """Same non-blocking outcome for cached and freshly computed trajectories."""
-    _,_,(first,last) = validate_rig(obj)
+    bounds = [validate_rig(rig)[2] for rig in (objects or (obj,))]
+    first,last = min(row[0] for row in bounds),max(row[1] for row in bounds)
     offset = solve['request']['offset']
     skipped = [row for row in solve['skipped'] if first <= row['frame']+offset <= last]
     finalized = bool(obj.get(FINAL))
@@ -435,18 +475,23 @@ def completion_feedback(scene,obj,solve,log=None):
     else:
         primary = 'Camera rotation removed. Character finalized.'
     details = 'Rotation only; translation/depth remain. '
+    if len(objects)>1:
+        review = len(skipped)+len(partial)
+        primary = f'{len(objects)} Characters corrected.'
+        if review:primary += f' {review} frames need review.'
+        details += 'Characters: '+', '.join(o.name for o in objects)+'. '
     keyed={p.co.x for fc in root_curves(obj.animation_data.action) for p in fc.keyframe_points}
     if len(keyed)<last-first+1:
         details+='Only existing sparse anchors were corrected. Between-anchor correction is approximate; no missing keys were inserted. '
     if finalized:
         details += 'Restore Source Alignment before further MoCap work. '
     if partial:
-        details+=('Pan/tilt were not corrected on roll-only frames. Changing accepted components may jump; inspect boundaries.\n'
+        details+=('Pan and tilt use the fallback orientation on roll-only frames.\n'
             'Roll-only Blender frames: '+', '.join(str(row['frame']+offset) for row in partial)+'\n')
     if skipped:
-        details += ('Existing keys on skipped frames retain their source-aligned values. Sparse in-between motion follows native interpolation. '
-            'Corrected/uncorrected boundaries may jump; inspect them during QA.\n'
-            'Skipped Blender frames (source frame):\n'+ '\n'.join(
+        details += ('Frames without observations use the surrounding supported orientations, '
+            'or hold the last orientation at the end. Residual camera motion may remain.\n'
+            'Fallback Blender frames (source frame):\n'+ '\n'.join(
                 f"{row['frame']+offset} ({row['frame']}): {row['reason']}" for row in skipped))
     _finish_feedback(primary,details,log=log,scene=scene)
 
@@ -483,7 +528,7 @@ def poll_job():
         for obj,action,signature in job['snapshots']:
             if obj.animation_data.action != action or action_signature(action) != signature:
                 raise ValueError('Animation changed during cleanup; no compensation was published.')
-        selected,_=targets(bpy.context,allow_partial=True)
+        selected,_=targets(bpy.context)
         objects,info,backend,core,request,_,issues=prepare_selection(bpy.context,selected)
         if selected!=job['selected'] or objects!=job['objects'] or request != job['request']:
             raise ValueError('Selection, source or calibration changed during cleanup. Retry.')
@@ -517,7 +562,7 @@ class BLENDCAP_OT_vta_camera_cleanup(bpy.types.Operator):
             if not enabled:
                 self.report({'WARNING'},reason);return {'CANCELLED'}
             if ui._analysis_locked(): raise ValueError('Wait for the running MoCap operation.')
-            objects,_ = targets(context,allow_partial=True)
+            objects,_ = targets(context,allow_partial=self.action=='RESTORE')
             self._confirmed_objects = objects
             if self.action=='REMOVE':return self.execute(context)
             return context.window_manager.invoke_props_dialog(self,width=540,confirm_text='Restore Source Alignment')
@@ -542,7 +587,7 @@ class BLENDCAP_OT_vta_camera_cleanup(bpy.types.Operator):
             enabled,reason=availability(context,self.action)
             if not enabled:raise ValueError(reason)
             if ui._analysis_locked(): raise ValueError('Wait for the running MoCap operation.')
-            selected,info = targets(context,allow_partial=True)
+            selected,info = targets(context,allow_partial=self.action=='RESTORE')
             confirmed=getattr(self,'_confirmed_objects',None)
             if self.action=='RESTORE' and confirmed!=selected:
                 raise ValueError('Use Restore Source Alignment confirmation; select the same Characters.')
@@ -597,7 +642,10 @@ def draw_cleanup(layout,context):
     enabled,reason=availability(context)
     controls=layout.column();controls.enabled=enabled
     controls.operator('blendcap.vta_camera_cleanup',text='Remove Camera Movement').action='REMOVE'
-    if not enabled:layout.label(text=reason,icon='INFO')
+    if not enabled:
+        lines = [line for reason_line in reason.splitlines() for line in textwrap.wrap(reason_line,52)]
+        for index, line in enumerate(lines):
+            layout.label(text=line, icon='INFO' if index == 0 else 'NONE')
     restore_enabled,restore_reason=availability(context,'RESTORE')
     restore=layout.row();restore.enabled=restore_enabled
     restore.operator('blendcap.vta_camera_cleanup',text='Restore Source Alignment').action = 'RESTORE'
