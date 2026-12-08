@@ -1,4 +1,6 @@
 import importlib,unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 from unittest import mock
 try:import bpy
@@ -52,7 +54,30 @@ class UiPass2Tests(unittest.TestCase):
         layout=Layout()
         with mock.patch.object(ui,'addon_prefs',return_value=None),mock.patch.object(panels,'addon_prefs',return_value=None):
             ui.VIEW3D_PT_blendcap_vta_advanced.draw(NS(layout=layout),bpy.context)
+        self.assertIn(('operator','blendcap.vta_open_character_templates'),layout.events)
         self.assertIn(('operator','blendcap.install_open_prefs'),layout.events)
+
+    def test_character_templates_opens_the_active_release_folder(self):
+        ui = self.module('vta_review_ui')
+        runtime = importlib.import_module(self.addon.__name__ + '.blendcap_vta_runtime')
+        operator = ui.BLENDCAP_OT_vta_open_character_templates
+        report = mock.Mock()
+        opener = mock.Mock(return_value={'FINISHED'})
+        with TemporaryDirectory() as temp:
+            release = Path(temp) / 'active release'
+            folder = release / runtime.CHARACTER_TEMPLATE_DIRECTORY
+            folder.mkdir(parents=True)
+            asset = folder / runtime.NATIVE_SKELETON_FILE
+            asset.touch()
+            with mock.patch.object(runtime, 'load_runtime', return_value={
+                'engine_root': release / 'engine', 'execution_mode': 'compiled',
+            }), mock.patch.object(ui, 'bpy', NS(ops=NS(wm=NS(path_open=opener)))):
+                self.assertEqual(operator.execute(NS(report=report), bpy.context), {'FINISHED'})
+                opener.assert_called_once_with(filepath=str(folder))
+                asset.unlink()
+                self.assertEqual(operator.execute(NS(report=report), bpy.context), {'CANCELLED'})
+                opener.assert_called_once()
+                report.assert_called_once()
 
     def test_product_names_do_not_change_existing_operator_ids(self):
         ui=self.module('vta_review_ui');workspace=self.module('vta_workspace')
@@ -133,8 +158,12 @@ class UiPass2Tests(unittest.TestCase):
         self.assertEqual(next(v for k,v in layout.events if k=='operator'),'blendcap.vta_reconcile')
     def test_resources_render_known_version_and_credits(self):
         ui=self.module('vta_review_ui');sections=self.module('vta_ui_sections');layout=Layout()
+        runtime = importlib.import_module(self.addon.__name__ + '.blendcap_vta_runtime')
         sections.version_lines.cache_clear()
-        lines=sections.version_lines();self.assertTrue(any('1.0.0' in line for line in lines),lines)
+        self.addCleanup(sections.version_lines.cache_clear)
+        with mock.patch.object(runtime, 'load_runtime', return_value={'engine_root': Path('release/engine')}):
+            lines = sections.version_lines()
+        self.assertTrue(any('1.0.0' in line for line in lines), lines)
         with mock.patch.object(ui,'addon_prefs',return_value=None),mock.patch.object(self.module('panels'),'addon_prefs',return_value=None):
             ui.VIEW3D_PT_blendcap_vta_advanced.draw(NS(layout=layout),bpy.context)
         self.assertIn(('panel','vta_resource_version'),layout.events)

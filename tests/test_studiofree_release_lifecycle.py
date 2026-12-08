@@ -421,6 +421,38 @@ class ReleaseLifecycleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Staged customer document differs"):
                 release.verify_customer_documents(self.a, maintenance.PRODUCT)
 
+    def test_native_reference_skeleton_is_copied_hashed_and_verified(self):
+        release.copy_character_templates(self.a)
+        identity = json.loads((self.a / "engine" / "release.json").read_bytes())
+        (self.a / "package.json").unlink()
+        manifest = release.package_manifest(self.a, identity, "a" * 40, "b" * 40)
+        template = runtime.CHARACTER_TEMPLATE_DIRECTORY / runtime.NATIVE_SKELETON_FILE
+        members = {row["path"]: row for row in manifest["files"]}
+        member = members[template.as_posix()]
+        self.assertEqual(member["sha256"], release.sha256(ROOT / template))
+        self.assertEqual(member["component"], "Customer-Documents")
+        write(self.a / "package.json", json.dumps(manifest).encode())
+        self.assertEqual(release.verify_stage(self.a), maintenance.verify_payload(self.a))
+        installer = self.root / "installer" / "StudioFreeMoCap.exe"
+        output = self.root / "template-fixture.zip"
+        write(installer, b"synthetic installer")
+        package_distribution.package(installer, self.a, output, test_fixture=True)
+        with zipfile.ZipFile(output) as archive:
+            for name in release.CHARACTER_TEMPLATE_FILES:
+                rel = runtime.CHARACTER_TEMPLATE_DIRECTORY / name
+                self.assertEqual(archive.read(f"payload/{rel.as_posix()}"), (ROOT / rel).read_bytes())
+
+        files = self.a / runtime.CHARACTER_TEMPLATE_DIRECTORY
+        write(files / "Owner Project.blend", b"This file cannot enter the package")
+        with self.assertRaisesRegex(ValueError, "Forbidden staged file"):
+            release.package_manifest(self.a, identity, "a" * 40, "b" * 40)
+        (files / "Owner Project.blend").unlink()
+        write(self.a / template, b"Substitute asset")
+        member.update(bytes=(self.a / template).stat().st_size, sha256=release.sha256(self.a / template))
+        write(self.a / "package.json", json.dumps(manifest).encode())
+        with self.assertRaisesRegex(ValueError, "differs from the reviewed file"):
+            release.verify_stage(self.a)
+
     def test_marked_customer_stage_rejects_missing_compliance_bundle(self):
         path = self.a / "package.json"
         manifest = json.loads(path.read_text())

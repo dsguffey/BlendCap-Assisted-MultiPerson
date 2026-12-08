@@ -3,3 +3,6 @@ docs/studiofree_eula.md text eol=lf
 docs/studiofree_privacy_notice.md text eol=lf
 docs/studiofree_customer_guide.md text eol=lf
 docs/studiofree_support.md text eol=lf
+Customer-Documents/**/*.md text eol=lf
+Customer-Documents/**/*.txt text eol=lf
+Customer-Documents/**/*.blend binary

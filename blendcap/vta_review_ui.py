@@ -1656,6 +1656,25 @@ class BLENDCAP_OT_vta_open_logs(bpy.types.Operator):
             return {'CANCELLED'}
 
 
+class BLENDCAP_OT_vta_open_character_templates(bpy.types.Operator):
+    bl_idname = 'blendcap.vta_open_character_templates'
+    bl_label = 'Open Character Templates'
+    bl_description = 'Open the installed native skeleton and fitting guide'
+
+    def execute(self, context):
+        from ..blendcap_vta_runtime import CHARACTER_TEMPLATE_DIRECTORY, NATIVE_SKELETON_FILE, load_runtime
+
+        try:
+            runtime = load_runtime()
+            folder = runtime['engine_root'].parent / CHARACTER_TEMPLATE_DIRECTORY
+            if runtime['execution_mode'] != 'compiled' or not (folder / NATIVE_SKELETON_FILE).is_file():
+                raise ValueError('Character Templates are included with StudioFree setup.')
+            return bpy.ops.wm.path_open(filepath=str(folder))
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.report({'WARNING'}, str(exc))
+            return {'CANCELLED'}
+
+
 def _generation_failure(exc, *, cancelled=False, context=None, location=None, reconstruction_started=None):
     global _status, _status_is_error, _generation_status, _generation_details, _reconstruction_log
     from .vta_generation import failure_message
@@ -3449,6 +3468,7 @@ class VIEW3D_PT_blendcap_vta_advanced(_VtaReviewSubpanel, bpy.types.Panel):
     def draw(self, context):
         from .vta_ui_sections import section, version_lines
         layout = self.layout
+        layout.operator('blendcap.vta_open_character_templates', icon='FILE_FOLDER')
         logs = section(layout, 'resource_logs', 'Logs and Support')
         if logs is not None:
             logs.operator('blendcap.vta_open_logs', text='Open Logs Folder', icon='FILE_FOLDER')
@@ -3480,6 +3500,7 @@ class VIEW3D_PT_blendcap_vta_advanced(_VtaReviewSubpanel, bpy.types.Panel):
 
 classes = (
     BLENDCAP_OT_vta_open_logs,
+    BLENDCAP_OT_vta_open_character_templates,
     BLENDCAP_OT_vta_generate_animation,
     BLENDCAP_OT_vta_generation_details,
     VIEW3D_PT_blendcap_vta_animation,

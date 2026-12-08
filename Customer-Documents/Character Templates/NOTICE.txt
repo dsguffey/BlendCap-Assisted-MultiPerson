@@ -1,0 +1,19 @@
+StudioFree Native Skeleton 1.0
+
+The armature is derived from Meta Platforms, Inc. and affiliates' Momentum
+Human Rig (MHR) v1.0.1, assets/mhr_model.pt, from the official release:
+https://github.com/facebookresearch/MHR/releases/tag/v1.0.1
+
+StudioFree Software extracted the MHR rest hierarchy, offsets and orientations,
+selected and named the 53 production skeletal joints, and added the StudioFree
+Root. StudioFree applied its production BVH coordinate conversion and armature
+import and published the resulting 54-bone rest armature without animation.
+The standalone asset preserves the production StudioFree rest geometry.
+
+StudioFree Software distributes this asset and its contributions to it under
+Apache License 2.0. See MHR-LICENSE.txt for the complete text. You may use the
+skeleton to rig characters, customize and reuse those character assets across
+projects, and create and distribute commercial work, subject to the applicable
+license terms and the rights in other assets you add. The applicable product
+and third-party licenses govern StudioFree MoCap, Blender, and the other
+materials distributed with those products.

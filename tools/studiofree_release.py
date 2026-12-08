@@ -19,6 +19,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from blendcap_vta_runtime import CHARACTER_TEMPLATE_DIRECTORY, NATIVE_SKELETON_FILE
+
 PRIVATE_DEFAULT = ROOT.parent / "Video-to-Animation"
 COMPONENTS = ("control", "body", "analysis", "analysis_source", "models")
 SOURCE_SUFFIXES = {".py", ".json", ".toml", ".yaml", ".yml", ".txt", ".md", ".csv", ".blend"}
@@ -30,6 +32,8 @@ CUSTOMER_DOCUMENTS = (
     "studiofree_customer_guide.md", "studiofree_support.md",
 )
 DOCUMENT_APPROVAL = "docs/studiofree_customer_documents_approval.json"
+CHARACTER_TEMPLATE_PINS = "docs/studiofree_native_skeleton_files.json"
+CHARACTER_TEMPLATE_FILES = (NATIVE_SKELETON_FILE, "Fitting Guide.md", "NOTICE.txt", "MHR-LICENSE.txt")
 
 
 def run(*args: str, cwd: Path = ROOT, env: dict | None = None) -> str:
@@ -52,7 +56,8 @@ def require_committed_source(repo: Path) -> None:
     from tools.studiofree_compliance import BUILD_FILES
 
     relevant = ((extension_member(name) or name.startswith("installer/") or
-                 name == DOCUMENT_APPROVAL or name in BUILD_FILES or
+                 name in {DOCUMENT_APPROVAL, CHARACTER_TEMPLATE_PINS} or name in BUILD_FILES or
+                 name.startswith(CHARACTER_TEMPLATE_DIRECTORY.as_posix() + "/") or
                  name in {"docs/" + doc for doc in CUSTOMER_DOCUMENTS}) for name in status) if repo == ROOT else (
         (name.startswith(("vta_core/", "vta_protocol/")) or "/" not in name)
         and Path(name).suffix.lower() in {".py", ".json", ".toml"} for name in status)
@@ -117,6 +122,30 @@ def verify_customer_documents(stage: Path, version: str) -> None:
         regular_file(path, stage)
         if path.read_bytes() != approved:
             raise ValueError(f"Staged customer document differs from owner approval: {name}")
+
+
+def verify_character_templates(root: Path) -> None:
+    record = ROOT / CHARACTER_TEMPLATE_PINS
+    regular_file(record, ROOT)
+    pins = json.loads(record.read_text(encoding="utf-8"))
+    if not isinstance(pins, dict) or set(pins) != set(CHARACTER_TEMPLATE_FILES):
+        raise ValueError("Character template file inventory is incomplete")
+    folder = root / CHARACTER_TEMPLATE_DIRECTORY
+    for name, expected in pins.items():
+        path = folder / name
+        regular_file(path, root)
+        if sha256(path) != expected:
+            raise ValueError(f"Character template differs from the reviewed file: {name}")
+    if {p.name for p in folder.iterdir()} != set(pins):
+        raise ValueError("Unexpected file in Character Templates")
+
+
+def copy_character_templates(stage: Path) -> None:
+    verify_character_templates(ROOT)
+    target = stage / CHARACTER_TEMPLATE_DIRECTORY
+    target.mkdir(parents=True)
+    for name in CHARACTER_TEMPLATE_FILES:
+        shutil.copyfile(ROOT / CHARACTER_TEMPLATE_DIRECTORY / name, target / name)
 
 
 def extension_member(name: str) -> bool:
@@ -312,7 +341,8 @@ def package_manifest(root: Path, release: dict, public_commit: str, private_comm
         if (any(part in FORBIDDEN_PARTS for part in Path(rel).parts)
                 or Path(rel).parts[0] == "tools"
                 or (rel.startswith(("engine/", "maintenance/")) and any(part in {"checkpoints", "venv"} for part in Path(rel).parts))
-                or (path.suffix.lower() in {".blend", ".blend1", ".log", ".pdb", ".pyc"}
+                or (rel != (CHARACTER_TEMPLATE_DIRECTORY / NATIVE_SKELETON_FILE).as_posix()
+                    and path.suffix.lower() in {".blend", ".blend1", ".log", ".pdb", ".pyc"}
                     and not rel.startswith("engine/vta_protocol/"))):
             raise ValueError(f"Forbidden staged file: {rel}")
         files.append(dict(path=rel, bytes=path.stat().st_size, sha256=sha256(path), component=rel.split("/")[0]))
@@ -343,6 +373,9 @@ def verify_stage(stage: Path) -> dict:
     actual = {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()} - {"package.json"}
     if actual != {r["path"] for r in data["files"]}:
         raise ValueError("Undeclared package file")
+    customer_release = data.get("compliance_required") and not data.get("internal_test")
+    if customer_release or (stage / CHARACTER_TEMPLATE_DIRECTORY).exists():
+        verify_character_templates(stage)
     if data.get("compliance_required"):
         from tools.studiofree_compliance import verify as verify_compliance, verify_codec_inventory
         verify_codec_inventory(data["files"])
@@ -404,6 +437,8 @@ def stage(args: argparse.Namespace) -> Path:
             customer_dir.mkdir()
             for name, content in documents.items():
                 (customer_dir / name).write_bytes(content)
+        if full_payload:
+            copy_character_templates(stage_root)
         copy_extension_source(source)
         configure_extension_profile(source, internal_validation=internal_validation)
         build_extension(blender, source, stage_root / "blendcap.zip", destination / "blender-profile")

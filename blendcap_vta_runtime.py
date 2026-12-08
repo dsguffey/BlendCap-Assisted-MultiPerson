@@ -13,6 +13,8 @@ PRODUCTION = 'production'
 INTERNAL_TEST = 'internal-test'
 INTERNAL_TEST_NAME = 'StudioFree MoCap INTERNAL TEST ONLY'
 DATA_DIRECTORIES = {PRODUCTION: 'VTA', INTERNAL_TEST: 'VTA-InternalTest'}
+CHARACTER_TEMPLATE_DIRECTORY = Path('Customer-Documents', 'Character Templates')
+NATIVE_SKELETON_FILE = 'StudioFree_Native_Skeleton.blend'
 
 
 def profile_marker(profile):

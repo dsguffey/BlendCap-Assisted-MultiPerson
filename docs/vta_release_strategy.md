@@ -95,6 +95,26 @@ should not necessarily contact either licensing or update services every time.
 No subscription or update-entitlement policy is being implemented now; pricing
 and paid-upgrade policy remain open.
 
+## Native character rigging for 1.1
+
+High priority after the 1.0 release. The 1.0 reference armature is the exact
+production bind skeleton and supports direct reuse of compatible native Actions.
+For 1.1, ship an artist-friendly A-pose deform template. Support editing bone
+lengths, joint positions, proportions, orientations and roll, while retaining
+the versioned names, anatomical roles and hierarchy used for automatic target
+recognition. Keep supported template versions usable across releases.
+
+Extend Export / Retarget with a native target profile. Carry all four spine
+joints independently and calibrate anatomical rest directions on fitted rigs.
+Keep fitted character scale and evaluated source placement, including Root,
+camera cleanup and manual Depth, without applying any motion twice. Carry
+intentional availability gaps and visibility through the bake. Validate skinned
+playback, independent characters with different fits and save/reopen behavior.
+Automatic physical contact correction remains a separate future effort.
+
+See the [native rigging investigation and 1.0 validation](research/vta_native_reference_skeleton_20261207.md)
+for the wrestling replay measurements and the Mixamo comparison.
+
 ## Order and open decisions
 
 Keep the roadmap order: fresh end-to-end workflow; workflow-driven bug/performance
