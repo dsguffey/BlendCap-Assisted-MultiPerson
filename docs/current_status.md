@@ -194,3 +194,8 @@ Finish the demonstration video and obtain owner approval before publication.
 The [release strategy](vta_release_strategy.md) and historical reports retain
 their original checkpoints. The [current closeout](studiofree_commercial_readiness.md)
 tracks the release decisions and remaining work.
+
+The [1.1 native rigging roadmap](vta_release_strategy.md#native-character-rigging-for-11)
+records the owner-approved native fitting results and fidelity priorities.
+The [retargeting research closeout](research/vta_retargeting_research_closeout_20261209.md)
+records the experimental techniques awaiting integration decisions.

@@ -105,15 +105,52 @@ the versioned names, anatomical roles and hierarchy used for automatic target
 recognition. Keep supported template versions usable across releases.
 
 Extend Export / Retarget with a native target profile. Carry all four spine
-joints independently and calibrate anatomical rest directions on fitted rigs.
+joints independently. Fit from anatomical landmarks and transfer motion through
+the fitted rig's rest and parent frames. Preserve the target's intended proportions
+and authored hip, shoulder, and neck attachment landmarks. Use actual joint-head
+connections to validate spinal bending and evaluate the skinned result.
 Keep fitted character scale and evaluated source placement, including Root,
 camera cleanup and manual Depth, without applying any motion twice. Carry
 intentional availability gaps and visibility through the bake. Validate skinned
 playback, independent characters with different fits and save/reopen behavior.
 Automatic physical contact correction remains a separate future effort.
 
-See the [native rigging investigation and 1.0 validation](research/vta_native_reference_skeleton_20261207.md)
-for the wrestling replay measurements and the Mixamo comparison.
+The approved Y-Bot fit reduced the lower-spine attachment direction discrepancy
+from 51.09° to 4.74° and the 95th-percentile wrist position error from 17.45 cm to
+8.34 cm. It kept the authored shoulder pivots, fitted limb lengths, weights, and
+all four spine turns. The rest-aware bake preserved evaluated Root and pelvis
+placement across the 163-frame demonstration. These results support prioritizing
+native fitting and transfer. Broader skinned validation remains part of 1.1.
+[Native rigging investigation](research/vta_native_reference_skeleton_20261207.md) ·
+[Spine attachment evidence](research/vta_native_spine_attachment_fit_20261209.md)
+
+### Owner's skeletal fidelity priorities
+
+1. Pelvis, spine, and overall torso movement and posture.
+2. Shoulders, arms, and legs.
+3. Neck, head, and major foot articulation.
+4. Wrists and hands.
+5. Individual fingers and toes.
+
+Ground contact and physical interaction may raise the priority of a particular
+limb or articulation for the shot. Preserve torso fidelity when reducing
+extremity errors. Evaluate rotation, actual joint geometry, and visible skin
+deformation separately. Prefer temporally stable motion and keep legitimate
+character proportions and intentional edits.
+
+### Validated experiments awaiting integration decisions
+
+| Technique | Evidence and decision boundary |
+| --- | --- |
+| Axial twist redistribution | Reduced measured regional twist error while preserving the actual spine centreline, pelvis placement, and chest and neck orientation. Visual gains on the broadly skinned character were small, with the clearest local change in the wrestling stress case. Consider an opt-in axial correction for validated direct FK targets only if visual QA establishes a recurring benefit. |
+| Phase continuity | Removed a numerical angle-wrap jump in an analytical control while preserving the sampled rotations. It agreed with the original twist solve on the real clips tested. Validate interruptions, near-antiparallel directions, and playback through the actual pipeline before integration. |
+| Evaluated Rigify adapter calibration | A neutral calibration per rig predicted per-pose correction on two standard generated rigs with different torso geometry. Keep the measured control-to-deformation response in the Rigify adapter. Customized control graphs and a broadly weighted Rigify character still need validation. |
+
+Keep existing retargeting behavior. Combined spatial sampling, chord
+repointing, and broader flexion/lateral-bending redistribution remain archived
+as rejected general methods. Preserve the distinction between fitting a new
+native skeleton and retargeting onto an existing skinned bind. See the
+[research closeout and validation archive](research/vta_retargeting_research_closeout_20261209.md).
 
 ## Order and open decisions
 
